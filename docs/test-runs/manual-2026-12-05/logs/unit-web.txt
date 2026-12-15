@@ -1,0 +1,55 @@
+
+ RUN  v4.1.11 D:/school-system/school-system/apps/web
+
+ ✓ components/TimeInput.test.ts > formatTime > turns every way of typing a time into HH:mm 3ms
+ ✓ components/TimeInput.test.ts > formatTime > is kind while the time is half typed 1ms
+ ✓ components/TimeInput.test.ts > formatTime > drops anything that is not a digit, and anything past four digits 1ms
+ ✓ lib/strings.test.ts > the dashboard’s words > has every English word in Arabic, and nothing in Arabic that English lacks 10ms
+ ✓ lib/strings.test.ts > the dashboard’s words > keeps the same kind of thing in each place: text, function, list or group 3ms
+ ✓ lib/strings.test.ts > the dashboard’s words > takes the same number of arguments in both languages 1ms
+ ✓ lib/strings.test.ts > the dashboard’s words > names every module the API has, in both languages 3ms
+ ✓ lib/strings.test.ts > the dashboard’s words > has lists of the same length (weekdays, months) 1ms
+ ✓ lib/hooks.test.ts > useEvery > calls on every interval while the tab is in view 28ms
+ ✓ lib/hooks.test.ts > useEvery > pauses while the tab is hidden and catches up once on coming back 5ms
+ ✓ lib/hooks.test.ts > useEvery > does not call early when the tab comes back before the interval is up 4ms
+ ✓ lib/hooks.test.ts > useDebounced > passes the value on only once the typing pauses 8ms
+ ✓ lib/hooks.test.ts > useApi > keeps the answer to the latest request when an older one answers later 8ms
+ ✓ lib/i18n.test.ts > isolateLatin > keeps a class code from running backwards inside Arabic text 4ms
+ ✓ lib/i18n.test.ts > isolateLatin > keeps a time range in one piece 1ms
+ ✓ lib/i18n.test.ts > isolateLatin > keeps an email or a phone number in one piece 1ms
+ ✓ lib/i18n.test.ts > isolateLatin > puts text with no Arabic in it in a single island, and leaves text with no Latin alone 1ms
+ ✓ lib/i18n.test.ts > serverTextAr > says a sentence from the server again in Arabic 1ms
+ ✓ lib/i18n.test.ts > serverTextAr > shows anything it does not know as it came 6ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > counts minutes the Arabic way 6ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > counts days the Arabic way 1ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > keeps the numbers, times and names it was given 5ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > names what is missing, in the words of the fixed vocabulary 1ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > says the rules on form fields 1ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > says a switched-off service with or without the school, by its Arabic name 0ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > says the body of a parent’s excuse, a meeting and an early departure for staff 2ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > says the urgent absence, in both of its forms, without guessing anyone’s gender 1ms
+ ✓ lib/i18n.test.ts > serverTextAr, sentences with a number or a name in them > says what staff read in their notifications on Today, without guessing anyone’s gender 1ms
+ ✓ lib/i18n.test.ts > every sentence the API can answer with > is found in the API’s source 32ms
+ ✓ lib/i18n.test.ts > every sentence the API can answer with > has an Arabic form on the dashboard 28ms
+ ✓ components/SetupGuide.test.tsx > SetupGuide > shows nothing until the counts arrive 17ms
+(node:2908) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ components/SetupGuide.test.tsx > SetupGuide > starts a new school at the first step, with a button that goes there 165ms
+ ✓ components/SetupGuide.test.tsx > SetupGuide > marks the finished steps and moves “Start” to the next one 21ms
+ ✓ components/SetupGuide.test.tsx > SetupGuide > needs both halves of a step: grades without classes is not done 11ms
+ ✓ components/SetupGuide.test.tsx > SetupGuide > does not count the teachers step done while a class subject has no teacher 9ms
+ ✓ components/SetupGuide.test.tsx > SetupGuide > counts the teachers step done once every class subject has one 9ms
+ ✓ components/SetupGuide.test.tsx > SetupGuide > goes away when every step is done 1ms
+(node:25316) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ components/CopyWeekModal.test.tsx > CopyWeekModal > offers only the other classes of the same year group 176ms
+ ✓ components/CopyWeekModal.test.tsx > CopyWeekModal > says so when the year group has no other class 9ms
+ ✓ components/CopyWeekModal.test.tsx > CopyWeekModal > shows the periods that were already filled as one line, and lists only the clashes 127ms
+ ✓ components/CopyWeekModal.test.tsx > CopyWeekModal > lists no clashes and has no “not copied” heading when only filled periods were skipped 115ms
+ ✓ components/CopyWeekModal.test.tsx > CopyWeekModal > warns about subjects that came over without a teacher 155ms
+
+ Test Files  6 passed (6)
+      Tests  42 passed (42)
+   Start at  13:10:34
+   Duration  5.50s (transform 1.02s, setup 4.90s, import 1.43s, tests 999ms, environment 19.14s)
+

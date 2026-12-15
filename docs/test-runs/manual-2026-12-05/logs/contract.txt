@@ -1,0 +1,13 @@
+I-API-1 | none | POST /auth/login (wrong password) | 401 | body={"message":"Wrong email or password.","error":"Unauthorized","statusCode":401} hasToken=false
+I-API-2 | admin | GET /auth/me | 200 | role=SCHOOL_ADMIN schoolId=true honorific=MS
+I-API-3 | teacher | GET /students | 403 | body={"message":"Your role can’t do this.","error":"Forbidden","statusCode":403}
+I-API-4 | admin | GET /students | 200 | count=24 firstCodes=2026-0019,2026-0011,2026-0003 allMatch=true
+I-API-5 | admin | GET /devices/gateways | 403 | body={"message":"Smart bands and readers (automatic attendance) aren’t part of this school’s subscription.","error":"Forbidden","statusCode":403}
+I-API-5 | admin | GET /devices/straps | 403 | body={"message":"Smart bands and readers (automatic attendance) aren’t part of this school’s subscription.","error":"Forbidden","statusCode":403}
+I-API-5 | admin | GET /devices/rules | 403 | body={"message":"Smart bands and readers (automatic attendance) aren’t part of this school’s subscription.","error":"Forbidden","statusCode":403}
+I-API-6 | admin | GET /school | 200 | absenceNoticeTime=08:30 keys= json={"id":"cmxabhoym00a7bcro585njqka","name":"Reference School Three (no straps)","nameAr":"مدرسة وادي النيل للغات","logoMime":null,"timezone":"Africa/Cairo","plan":"COMPLETE","attendanceMode":"MANUAL","absenceNoticeTime":"08:30","schoolDays":[0,1,2,3,4],"createdAt":"2026-12-05T11:16:30.238Z","detection":{},"chatFrom":"08:00","chatTo":"15:00","gradeBands":{},"principalName":null}
+I-API-7 | parent1 | GET /parent/children | 200 | count=2 names=Layla,Salma
+I-API-8 | parent1 | GET /parent/children/<other student>/today | 404 | body={"message":"Child not found.","error":"Not Found","statusCode":404}
+I-API-8b | parent1 | GET /students/<other student> | 403 | body={"message":"Your role can’t do this.","error":"Forbidden","statusCode":403}
+I-API-9 | admin | GET /timetable?classId=4/1 | 200 | sundayEntries=6 p1=08:00-08:45
+I-API-10 | admin | POST /periods (overlaps 08:00-08:45) | 400 | body={"message":"Overlaps period 1 (08:00–08:45).","error":"Bad Request","statusCode":400} periodsBefore=6 periodsAfter=6
