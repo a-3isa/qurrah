@@ -1,0 +1,67 @@
+   ▲ Next.js 15.5.27
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 8.5s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/37) ...
+   Generating static pages (9/37) 
+   Generating static pages (18/37) 
+   Generating static pages (27/37) 
+ ✓ Generating static pages (37/37)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                      124 B         103 kB
+├ ○ /_not-found                            994 B         104 kB
+├ ○ /academics/exams                     3.93 kB         156 kB
+├ ○ /academics/gradebook                 4.98 kB         160 kB
+├ ○ /academics/report-cards              5.16 kB         160 kB
+├ ƒ /academics/report-cards/[id]          1.6 kB         161 kB
+├ ○ /activities                           6.3 kB         161 kB
+├ ○ /announcements                       7.08 kB         159 kB
+├ ○ /attendance                          5.02 kB         160 kB
+├ ƒ /attendance/[classId]/[periodId]       390 B         165 kB
+├ ○ /attendance/exceptions               5.62 kB         161 kB
+├ ○ /audit                               3.96 kB         156 kB
+├ ○ /behaviour                           1.82 kB         160 kB
+├ ○ /class                                 671 B         165 kB
+├ ○ /classes                             4.38 kB         159 kB
+├ ƒ /classes/[id]                        5.88 kB         161 kB
+├ ○ /devices                             5.32 kB         157 kB
+├ ○ /emergency                            4.1 kB         156 kB
+├ ○ /events                              5.65 kB         161 kB
+├ ○ /excuses                             5.75 kB         161 kB
+├ ○ /login                               4.43 kB         156 kB
+├ ○ /meetings                             2.4 kB         157 kB
+├ ○ /messages                            2.56 kB         171 kB
+├ ○ /modules                             3.82 kB         159 kB
+├ ○ /owner                               4.82 kB         156 kB
+├ ○ /owner/gateways                       4.1 kB         156 kB
+├ ○ /parents                             4.09 kB         159 kB
+├ ƒ /parents/[id]                        5.84 kB         161 kB
+├ ○ /polls                                  4 kB         159 kB
+├ ○ /profile                               896 B         160 kB
+├ ƒ /report-cards/[id]                     581 B         160 kB
+├ ○ /setup                               6.24 kB         165 kB
+├ ○ /staff                               4.47 kB         159 kB
+├ ƒ /staff/[id]                            276 B         160 kB
+├ ○ /students                            5.09 kB         160 kB
+├ ƒ /students/[id]                       5.01 kB         171 kB
+├ ƒ /students/[id]/edit                    611 B         167 kB
+├ ○ /students/import                     4.08 kB         159 kB
+├ ○ /students/new                          529 B         167 kB
+├ ○ /timetable                           7.81 kB         163 kB
+├ ○ /today                               6.85 kB         162 kB
+├ ○ /trips                               6.22 kB         161 kB
+└ ○ /where                                4.9 kB         160 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/18-2c0f2cbb26e02c0f.js        46.4 kB
+  ├ chunks/87c73c54-0375ba195de27293.js  54.2 kB
+  └ other shared chunks (total)          1.94 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

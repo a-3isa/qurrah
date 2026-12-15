@@ -1,0 +1,138 @@
+PASS src/students/national-id.spec.ts (15.249 s)
+  Egyptian national number
+    √ reads the birth date, governorate and gender (81 ms)
+    √ refuses what can’t be a national number (1 ms)
+
+PASS src/platform/registry.spec.ts (15.488 s)
+  module registry
+    √ offers only the modules that are built (23 ms)
+    √ never needs a module that is not built (2 ms)
+    √ hides the clinic switch until clinic visits exist (1 ms)
+    √ lists indirect dependencies (1 ms)
+    √ turns on dependencies with a module (2 ms)
+    √ refuses to turn off a module another enabled module needs (1 ms)
+    √ never turns off core (74 ms)
+    √ turns off a module nobody needs
+    √ keeps every plan consistent with dependencies (3 ms)
+    √ only presets features the module has, and only subscription features (5 ms)
+    √ gives chat, polls and meetings to the Complete plan only (1 ms)
+
+PASS src/devices/rules.spec.ts (15.658 s)
+  decidePeriod
+    √ marks present when in the room for the whole lesson (59 ms)
+    √ marks late when first seen after 10 minutes (1 ms)
+    √ marks absent when never heard in the room (1 ms)
+    √ marks absent when in the room for less than 70% of the lesson (1 ms)
+    √ gives the strap to the loudest gateway, not a neighbour heard through the wall (1 ms)
+    √ ignores sightings outside the lesson or too quiet
+  confirmsArrival
+    √ needs the strap loud for at least 3 seconds (1 ms)
+    √ ignores quiet sightings from passers-by (1 ms)
+  helpers
+    √ normalises MAC addresses (1 ms)
+    √ merges stored rules over the defaults (1 ms)
+
+PASS src/academics/grades.spec.ts (15.804 s)
+  subjectPercent
+    √ weights each assessment: weight × score ÷ max over the sum of weights (36 ms)
+    √ leaves out an excused absence
+    √ counts an absence without an excuse as zero (1 ms)
+    √ leaves out an assessment that has no mark yet
+    √ is null when nothing counts (1 ms)
+  overall
+    √ is the plain average of the subjects that have a percentage, to one decimal (1 ms)
+    √ is null with no subject (1 ms)
+  bands
+    √ look up the highest band the percentage reaches, using the unrounded value
+    √ take the lowest band for a percentage below every band
+    √ give each system its scale: national for the Egyptian and other systems, British, American (1 ms)
+    √ use the school’s own bands in place of a system’s defaults
+    √ carry the American GPA, and average it (2 ms)
+  checkBands
+    √ accepts a scale and sorts it from the top
+    √ refuses a scale that does not reach 0, repeats a step or has an empty name (1 ms)
+
+PASS src/common/cors.spec.ts (16.412 s)
+  allowed origins
+    √ allows any local port while developing (152 ms)
+    √ allows only the listed origins when CORS_ORIGINS is set (17 ms)
+    √ refuses to start in production without a list (272 ms)
+
+PASS src/notifications/push-text.spec.ts (16.869 s)
+  pushBody
+    √ says the same as the app’s list, in English (77 ms)
+    √ agrees with the child’s gender in Arabic (46 ms)
+    √ words clubs, trips and events in both languages, and the child’s name where it is about the child (1101 ms)
+    √ words messages from the school in both languages
+    √ words a note from school by its kind (1 ms)
+    √ words a new mark and a report card, in both languages (1 ms)
+    √ words a cancelled meeting with the day and the time
+    √ has nothing to say for what it doesn’t know, or when a name is missing (1 ms)
+  helpers
+    √ gives teachers their Arabic titles
+    √ writes a date as a weekday and day (1 ms)
+
+PASS src/common/time.spec.ts
+  localParts
+    √ converts UTC to Cairo local time (55 ms)
+    √ rolls over the date near midnight (1 ms)
+  zonedTime
+    √ turns Cairo local time into the right instant (1 ms)
+
+PASS src/setup/calendar.spec.ts (19.194 s)
+  SchoolCalendar.openDays
+    √ lists the school days, skipping weekends and holidays (13 ms)
+    √ skips the mid-year break and days outside the year (1 ms)
+    √ is empty for a backwards range (1 ms)
+  SchoolCalendar.termOf
+    √ finds term 1 and the day it ends before term 2 starts (1 ms)
+    √ counts the mid-year break as term 1
+    √ finds term 2 from its first day to the end of the year (1 ms)
+    √ answers for weekends and holidays too (homework is often dated on a Friday) (1 ms)
+    √ is null outside any academic year
+    √ treats a year without a second term as one long term 1 (1 ms)
+
+PASS src/auth/login-throttle.spec.ts (19.243 s)
+  LoginThrottleService
+    √ lets a few wrong passwords through, then asks to wait (20 ms)
+    √ keeps counting per address, so one guesser cannot lock the parent out from home
+    √ stops guessing spread over many addresses (1 ms)
+    √ says how long to wait, counted from the oldest wrong password (1 ms)
+    √ forgets after the window, and a right password clears the address (1 ms)
+    √ removes old rows when a new wrong password is recorded (1 ms)
+
+PASS src/common/audience.spec.ts (19.854 s)
+  AudienceService
+    √ accepts the whole school without ids (10 ms)
+    √ asks for at least one year group or class (16 ms)
+    √ refuses ids that are not this school’s (1 ms)
+    √ counts a repeated id once
+    √ takes a club as an audience: it asks for one, and only this school’s own (1 ms)
+    √ reaches the enrolled members of a club, not those waiting or withdrawn (1 ms)
+    √ reaches unrestricted parents once each, even with two children (2 ms)
+    √ filters year groups through the class
+    √ tells whether a parent has an unrestricted child in the audience (1 ms)
+    √ reads a parent’s unrestricted children, their classes, year groups and clubs, in one query (1 ms)
+  audience matching
+    √ reaches every parent who has a child at the school when it is for the whole school
+    √ reaches a parent through a child’s class, year group or club (1 ms)
+    √ reaches nobody when a list audience names nothing
+
+PASS src/messaging/meetings.spec.ts (21.687 s)
+  slotsFor
+    √ cuts a window into back-to-back slots (13 ms)
+    √ drops a part-slot left over at the end (1 ms)
+    √ gives nothing when the window is shorter than one meeting (1 ms)
+    √ uses the school’s clock, summer time included (1 ms)
+
+PASS src/attendance/jobs.spec.ts (24.075 s)
+  AttendanceJobs
+    √ runs every step in order (11 ms)
+    √ runs the later steps when an earlier one fails (13 ms)
+    √ does not start a minute while the previous one is still running (1 ms)
+
+Test Suites: 12 passed, 12 total
+Tests:       88 passed, 88 total
+Snapshots:   0 total
+Time:        25.878 s
+Ran all test suites.

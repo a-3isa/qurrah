@@ -1,0 +1,123 @@
+Resolving dependencies...
+Downloading packages...
+  _flutterfire_internals 1.3.77 (1.4.0 available)
+  android_file_picker 2.0.1 (2.2.2 available)
+  clock 1.1.2 (1.1.3 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  dbus 0.8.0 (0.8.1 available)
+  file_picker 13.1.0 (13.4.1 available)
+  file_picker_darwin 2.1.3 (2.5.2 available)
+  file_picker_linux 2.0.2 (2.0.5 available)
+  file_picker_platform_interface 4.0.0 (4.3.0 available)
+  file_picker_web 4.1.0 (4.2.2 available)
+  firebase_core 4.15.0 (5.2.0 available)
+  firebase_core_platform_interface 8.1.1 (8.2.0 available)
+  firebase_core_web 3.12.0 (4.2.0 available)
+  firebase_messaging 16.7.0 (17.1.0 available)
+  firebase_messaging_platform_interface 4.10.0 (4.12.0 available)
+  firebase_messaging_web 4.2.5 (4.4.0 available)
+  intl 0.20.2 (0.20.3 available)
+  matcher 0.12.19 (0.12.20 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.0 (1.19.0 available)
+  petitparser 7.0.2 (7.2.0 available)
+  shared_preferences 2.5.5 (2.5.6 available)
+  shared_preferences_android 2.4.28 (2.5.5 available)
+  shared_preferences_foundation 2.5.7 (2.6.2 available)
+  stack_trace 1.12.1 (1.12.2 available)
+  test_api 0.7.11 (0.7.15 available)
+  vector_math 2.2.0 (2.4.4 available)
+  vm_service 15.3.0 (15.4.0 available)
+  web 1.1.1 (1.1.2 available)
+  windows_file_picker 2.0.1 (2.0.2 available)
+  xml 7.0.1 (7.2.0 available)
+Got dependencies!
+32 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading D:/school-system/school-system/apps/parent/test/every_test.dart
+00:00 +0: D:/school-system/school-system/apps/parent/test/every_test.dart: refreshes only while the app is in front, and catches up on coming back
+00:00 +1: D:/school-system/school-system/apps/parent/test/widget_test.dart: shows sign-in when not signed in
+00:00 +2: D:/school-system/school-system/apps/parent/test/widget_test.dart: shows sign-in when not signed in
+00:00 +3: D:/school-system/school-system/apps/parent/test/widget_test.dart: new parents create their account in three steps, starting with the email the school registered
+00:01 +4: D:/school-system/school-system/apps/parent/test/widget_test.dart: switches to Arabic, right to left, and remembers it
+00:01 +5: D:/school-system/school-system/apps/parent/test/widget_test.dart: a school without smart bands never asks for tracking consent or shows an arrival
+00:01 +6: D:/school-system/school-system/apps/parent/test/widget_test.dart: a school with smart bands asks for consent first
+00:01 +7: D:/school-system/school-system/apps/parent/test/widget_test.dart: with smart bands, a child who has not arrived says so
+00:01 +8: D:/school-system/school-system/apps/parent/test/widget_test.dart: asks whether the parent knows when the child didn’t come, and No tells the school
+00:01 +9: D:/school-system/school-system/apps/parent/test/widget_test.dart: Yes opens the excuse form for today
+00:02 +10: D:/school-system/school-system/apps/parent/test/widget_test.dart: after No, the parent is told the school will call
+00:02 +11: D:/school-system/school-system/apps/parent/test/widget_test.dart: shows where the excuse stands: waiting, accepted, or not accepted with a way to send another
+00:02 +12: D:/school-system/school-system/apps/parent/test/widget_test.dart: lists the excuses sent, with the school’s decision
+00:02 +13: D:/school-system/school-system/apps/parent/test/widget_test.dart: the question reads well in Arabic, agreeing with the child’s gender
+00:02 +14: D:/school-system/school-system/apps/parent/test/widget_test.dart: shows the child’s day: arrival, and every lesson with its status
+00:02 +15: D:/school-system/school-system/apps/parent/test/widget_test.dart: notifications read well in Arabic and show the unread count
+00:02 +16: D:/school-system/school-system/apps/parent/test/widget_test.dart: Arabic agrees with the child’s gender
+00:02 +17: D:/school-system/school-system/apps/parent/test/widget_test.dart: phone numbers
+00:02 +18: D:/school-system/school-system/apps/parent/test/widget_test.dart: dates in both languages
+00:02 +19: D:/school-system/school-system/apps/parent/test/widget_test.dart: Cairo date and summer time
+00:02 +20: D:/school-system/school-system/apps/parent/test/widget_test.dart: tabs by module a school with only attendance shows Today, Notifications and Account
+00:03 +21: D:/school-system/school-system/apps/parent/test/widget_test.dart: tabs by module messaging and academics add Messages and School
+00:03 +22: D:/school-system/school-system/apps/parent/test/widget_test.dart: tabs by module the tabs speak Arabic
+00:03 +23: D:/school-system/school-system/apps/parent/test/widget_test.dart: HomeData starts on the first child, and every tab sees a change of child
+00:03 +24: D:/school-system/school-system/apps/parent/test/widget_test.dart: HomeData knows the school’s modules and their features
+00:03 +25: D:/school-system/school-system/apps/parent/test/widget_test.dart: messaging the news feed shows announcements and polls, and a vote sends the chosen answer
+00:03 +26: D:/school-system/school-system/apps/parent/test/widget_test.dart: messaging a poll the parent answered thanks them, or shows the result when the school allows it
+00:03 +27: D:/school-system/school-system/apps/parent/test/widget_test.dart: messaging an urgent message stays on top of Today until the parent confirms it
+00:03 +28: D:/school-system/school-system/apps/parent/test/widget_test.dart: messaging conversations: open one, send a message, and see a live reply arrive
+00:04 +29: D:/school-system/school-system/apps/parent/test/widget_test.dart: messaging a new message starts from the child’s teachers and Student Affairs
+00:04 +30: D:/school-system/school-system/apps/parent/test/widget_test.dart: messaging meetings: free times are offered by teacher and day, and booking sends the slot
+00:04 +31: D:/school-system/school-system/apps/parent/test/widget_test.dart: messaging notifications read well in Arabic, including the school-wide ones
+00:04 +32: D:/school-system/school-system/apps/parent/test/widget_test.dart: behaviour the timeline gives each kind a shape and a word, with the totals and merit points
+00:04 +33: D:/school-system/school-system/apps/parent/test/widget_test.dart: behaviour a school that keeps no merit points shows none
+00:04 +34: D:/school-system/school-system/apps/parent/test/widget_test.dart: behaviour opening the screen marks the unread notes as read, and only those
+00:05 +35: D:/school-system/school-system/apps/parent/test/widget_test.dart: behaviour reads well in Arabic
+00:05 +36: D:/school-system/school-system/apps/parent/test/widget_test.dart: behaviour a tap on a push about a note opens the behaviour screen
+00:05 +37: D:/school-system/school-system/apps/parent/test/widget_test.dart: behaviour a note in the notification list reads by kind and opens the screen
+00:05 +38: D:/school-system/school-system/apps/parent/test/widget_test.dart: behaviour the notification sentence follows the kind of note, in both languages
+00:05 +39: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades shows the overall result and each subject with its percentage and band
+00:05 +40: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades draws a progress line from two marks and says when there are fewer
+00:05 +41: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades a subject opens to show each published mark, an excused absence and the teacher’s comment
+00:05 +42: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades switching the term asks for that term and says when nothing is published
+00:06 +43: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades lists the exams coming up with the time in order
+00:06 +44: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades a school with report cards switched off shows none
+00:06 +45: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades opens a report card in Arabic for a girl: crest name, her name, bands, comments and days
+00:06 +46: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades a tap on a push about a new mark opens the grades
+00:06 +47: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades a tap on a push about a report card opens the grades, where the card is listed
+00:06 +48: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades notifications about marks and report cards read well in both languages
+00:06 +49: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades marks published together read as one line, in both languages
+00:06 +50: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades the notification list shows one child’s marks of a day as one row, and opening it reads them all
+00:07 +51: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades marks of one subject say which, and a single mark keeps its own sentence
+00:07 +52: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades a single mark keeps its own sentence
+00:07 +53: D:/school-system/school-system/apps/parent/test/widget_test.dart: grades numbers, scores and titles are formatted for each language
+00:07 +54: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities joining a full club puts the child on the waiting list, with a note when it clashes with another
+00:07 +55: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities leaving asks first, and the Arabic counts places with the right noun and shows the fee
+00:07 +56: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities the permission slip is worded for a girl in Arabic, asks for the signed name, and shows the answer given
+00:07 +57: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities after the deadline the answer is closed, and a cancelled trip says so
+00:07 +58: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities the calendar groups what is dated by day, with a glyph for each kind and the child where there are two
+00:08 +59: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities a school with clubs only still has the calendar, and trips are left out when switched off
+00:08 +60: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities the notification sentences for clubs, trips and events read well in both languages
+00:08 +61: D:/school-system/school-system/apps/parent/test/widget_test.dart: activities the server’s English sentences a parent can meet come out in Arabic
+00:08 +62: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications a signed-in parent is registered for push, in the language of the app
+00:08 +63: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications nobody is registered while the tracking consent is still waiting
+00:08 +64: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications nobody is registered before signing in
+00:08 +65: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications switching language tells the server, so pushes are worded in it
+00:08 +66: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications signing out forgets the phone first
+00:08 +67: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications signing out of all devices asks first, tells the server, then signs out
+00:08 +68: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications stays signed in, and says so, when the server could not sign the other devices out
+00:08 +69: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications a push that arrives while the app is open refreshes what it shows
+00:09 +70: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications the phone is registered and forgotten through the API
+00:09 +71: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications tapping a notification a notification in the list opens what it is about
+00:09 +72: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications tapping a notification an attendance notification goes back to the child’s day
+00:09 +73: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications tapping a notification a tap on a push about a message opens that conversation, and marks the push read
+00:09 +74: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications tapping a notification a tap on a push about an announcement opens it
+00:09 +75: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications tapping a notification the push that started the app is opened once the app is ready
+00:09 +76: D:/school-system/school-system/apps/parent/test/widget_test.dart: push notifications tapping a notification a push the app doesn’t know a screen for lands on the notification list
+00:09 +77: D:/school-system/school-system/apps/parent/test/widget_test.dart: what went wrong, in the parent’s language says each sentence a parent can meet in Arabic
+00:09 +78: D:/school-system/school-system/apps/parent/test/widget_test.dart: what went wrong, in the parent’s language leaves English as it is in English
+00:09 +79: D:/school-system/school-system/apps/parent/test/widget_test.dart: what went wrong, in the parent’s language never shows English to an Arabic reader: a sentence nobody translated becomes a polite “please try again”
+00:09 +80: D:/school-system/school-system/apps/parent/test/widget_test.dart: what went wrong, in the parent’s language says a sentence that is already Arabic as it is
+00:09 +81: D:/school-system/school-system/apps/parent/test/widget_test.dart: what went wrong, in the parent’s language says “we can’t reach the school” when the network fails, in either language
+00:09 +82: D:/school-system/school-system/apps/parent/test/widget_test.dart: what went wrong, in the parent’s language a wrong password reads in Arabic on the sign-in screen
+00:09 +83: D:/school-system/school-system/apps/parent/test/widget_test.dart: what went wrong, in the parent’s language a wrong password reads in English on the sign-in screen
+00:09 +84: All tests passed!
