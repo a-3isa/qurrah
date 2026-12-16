@@ -26,7 +26,7 @@ const COLUMNS = [
   { key: 'guardianName', header: 'Guardian name' },
   { key: 'guardianEmail', header: 'Guardian email' },
   { key: 'guardianPhone', header: 'Guardian mobile' },
-  { key: 'strap', header: 'Strap' },
+  { key: 'strap', header: 'Smart band', was: 'Strap' },
 ] as const;
 
 type Row = Partial<Record<(typeof COLUMNS)[number]['key'], string>> & { line: number };
@@ -53,7 +53,7 @@ export class StudentImportService {
     private readonly audit: AuditService,
   ) {}
 
-  /** Does the school's subscription include straps? Only then does the sheet have a Strap column. */
+  /** Does the school's subscription include straps? Only then does the sheet have a Smart band column. */
   async hasStraps(schoolId: string): Promise<boolean> {
     const mod = await this.prisma.schoolModule.findUnique({ where: { schoolId_key: { schoolId, key: 'attendance' } } });
     return !!mod?.enabled && !!(mod.features as Record<string, boolean> | null)?.automatic;
@@ -80,7 +80,9 @@ export class StudentImportService {
     const header = (ws.getRow(1).values as unknown[]).map((v) => norm(String(v ?? '')));
     const index = new Map<string, number>();
     for (const c of COLUMNS) {
-      const i = header.indexOf(norm(c.header));
+      let i = header.indexOf(norm(c.header));
+      // Sheets made from an older template keep their old column name.
+      if (i < 0 && 'was' in c) i = header.indexOf(norm(c.was));
       if (i >= 0) index.set(c.key, i);
       else if ('required' in c && c.required) throw new BadRequestException(`The first row needs a “${c.header}” column. Download the template to see the layout.`);
     }
@@ -142,16 +144,16 @@ export class StudentImportService {
         err('Each student needs at least one parent or guardian: fill the mother, father or guardian columns.');
       }
       if (r.strap && !strapsAllowed) {
-        err('Smart bands aren’t part of this school’s subscription, so leave the Strap column empty.');
+        err('Smart bands aren’t part of this school’s subscription, so leave the Smart band column empty.');
       } else if (r.strap) {
         const mac = normaliseMac(r.strap);
-        if (!mac) err(`Strap “${r.strap}” isn’t a valid address.`);
+        if (!mac) err(`Smart band “${r.strap}” isn’t a valid address.`);
         else {
-          if (seenMacs.has(mac)) err(`Strap ${mac} appears twice in the sheet.`);
+          if (seenMacs.has(mac)) err(`Smart band ${mac} appears twice in the sheet.`);
           seenMacs.add(mac);
           const owner = straps.get(mac)?.studentId;
           const me = r.code ? existing.get(r.code)?.id : undefined;
-          if (owner && owner !== me) err(`Strap ${mac} already belongs to another student.`);
+          if (owner && owner !== me) err(`Smart band ${mac} already belongs to another student.`);
         }
       }
     }

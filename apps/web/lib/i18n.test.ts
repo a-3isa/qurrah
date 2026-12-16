@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { staffText } from '../../api/src/common/staff-text';
 import { isolateLatin, serverTextAr } from './i18n';
 import { fillings, serverMessages } from './serverMessages';
 
@@ -28,7 +29,7 @@ describe('isolateLatin', () => {
 
 describe('serverTextAr', () => {
   it('says a sentence from the server again in Arabic', () => {
-    expect(serverTextAr('Salma came in at 07:42 but hasn’t been in 4-A Math in Room 204 (period 2).')).toBe('Salma: وصول إلى المدرسة الساعة 07:42، دون حضور حصة Math لفصل 4-A في Room 204 (الحصة 2).');
+    expect(serverTextAr('Salma came in at 07:42 but hasn’t been in Math with 4-A in Room 204 (period 2).')).toBe('Salma: وصول إلى المدرسة الساعة 07:42، دون حضور حصة Math لفصل 4-A في Room 204 (الحصة 2).');
   });
 
   it('shows anything it does not know as it came', () => {
@@ -122,5 +123,41 @@ describe('every sentence the API can answer with', () => {
       .filter((m) => !fillings(m.text).some((sample) => ARABIC.test(serverTextAr(sample)) && serverTextAr(sample) !== sample))
       .map((m) => `${m.file}: ${m.text}`);
     expect(missing).toEqual([]);
+  });
+});
+
+describe('the sentences the server writes for staff', () => {
+  const lesson = { cls: 'Prep 1/2', subject: 'Islamic Studies', period: 2 };
+  const samples: { [K in keyof typeof staffText]: string[] } = {
+    noReader: [staffText.noReader('Science lab', lesson)],
+    readerOffline: [staffText.readerOffline('Room 302', lesson)],
+    readerSilent: [staffText.readerSilent('Gate A'), staffText.readerSilent('R204', 'Room 204')],
+    lowBattery: [staffText.lowBattery('Farida Mansour', 15)],
+    notJoined: [staffText.notJoined('Omar Ali', '09:45', lesson, 'Room 204')],
+    missedLesson: [staffText.missedLesson('Omar Ali', '09:45', lesson)],
+    partOfLesson: [staffText.partOfLesson('Omar Ali', lesson, 40)],
+    wentOut: [staffText.wentOut('Omar Ali', '10:15')],
+    urgentTitle: [staffText.urgentTitle('Omar Ali', 'UNKNOWN'), staffText.urgentTitle('Omar Ali', 'NO_ANSWER')],
+  };
+
+  it('puts a class and a subject with spaces each in its place', () => {
+    expect(serverTextAr(staffText.missedLesson('Omar Ali', '09:45', lesson))).toBe('Omar Ali: وصول الساعة 09:45، دون حضور حصة Islamic Studies لفصل Prep 1/2 (الحصة 2).');
+    expect(serverTextAr(staffText.noReader('Science lab', { cls: '5/1', subject: 'Science', period: 5 }))).toBe('لا يوجد جهاز قراءة أساور في Science lab. يُرجى تسجيل حضور حصة Science لفصل 5/1 (الحصة 5) يدويًا.');
+    expect(serverTextAr(staffText.readerOffline('Room 302', { cls: '5/2', subject: 'Math', period: 3 }))).toBe('كان جهاز قراءة الأساور في Room 302 غير متصل. يُرجى تسجيل حضور حصة Math لفصل 5/2 (الحصة 3) يدويًا.');
+  });
+
+  it('says every one of them in Arabic', () => {
+    for (const text of Object.values(samples).flat()) {
+      const out = serverTextAr(text);
+      expect(out, text).not.toBe(text);
+      expect(out, text).toMatch(/[؀-ۿ]/);
+    }
+  });
+
+  it('never says strap or gateway to anyone', () => {
+    const readersOnly = new Set(['Gateway credentials missing.', 'Unknown gateway or wrong secret.']);
+    const texts = [...Object.values(samples).flat(), ...serverMessages().map((m) => m.text).filter((t) => !readersOnly.has(t))];
+    // What a ${placeholder} holds is code, not words.
+    expect(texts.filter((t) => /\b(strap|gateway)s?\b/i.test(t.replace(/\$\{[^}]*\}/g, '')))).toEqual([]);
   });
 });

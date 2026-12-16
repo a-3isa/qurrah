@@ -6,6 +6,7 @@ import { localParts, zonedTime } from '../common/time';
 import { dbDate } from '../common/dates';
 import { toMinutes } from '../common/validation';
 import { SchoolCalendar } from '../setup/calendar';
+import { LessonRef, staffText } from '../common/staff-text';
 import { blindMinutes, decidePeriod, DetectionRules, ReaderLog, rulesFor, Sight } from './rules';
 
 const MINUTE = 60_000;
@@ -157,11 +158,11 @@ export class AttendanceEvaluator {
     const roomReaders = new Map(lessons.flatMap((l) => l.room.gateways.filter((g) => g.kind === GatewayKind.ROOM).map((g) => [g.id, g] as const)));
     const logs = await this.readerLogs(school.id, [...roomReaders.values()], start, end);
 
-    const decidable: { lesson: (typeof lessons)[number]; roomIds: Set<string>; label: string; blind: Set<number> }[] = [];
+    const decidable: { lesson: (typeof lessons)[number]; roomIds: Set<string>; ref: LessonRef; blind: Set<number> }[] = [];
     for (const lesson of lessons) {
       const away = aways.some((a) => a.classId === lesson.classId && (a.fromPeriod == null || (a.fromPeriod <= period.number && period.number <= a.toPeriod!)));
       if (away) continue;
-      const label = `${lesson.class.name} ${lesson.subject.name} (period ${period.number})`;
+      const ref = { cls: lesson.class.name, subject: lesson.subject.name, period: period.number };
 
       const roomGateways = lesson.room.gateways.filter((g) => g.kind === GatewayKind.ROOM);
       const blind = blindMinutes(start, end, roomGateways.map((g) => logs.get(g.id)!));
@@ -169,14 +170,12 @@ export class AttendanceEvaluator {
         // No working gateway: the class falls back to manual marking (decision C17).
         exceptions.push({
           schoolId: school.id, type: ExceptionType.GATEWAY_OFFLINE, date: day, classId: lesson.classId, periodId: period.id,
-          message: roomGateways.length
-            ? `The gateway in ${lesson.room.name} was offline. Mark ${label} manually.`
-            : `${lesson.room.name} has no gateway. Mark ${label} manually.`,
+          message: roomGateways.length ? staffText.readerOffline(lesson.room.name, ref) : staffText.noReader(lesson.room.name, ref),
           dedupeKey: `GATEWAY_OFFLINE:lesson:${lesson.id}:${date}`,
         });
         continue;
       }
-      decidable.push({ lesson, roomIds: new Set(roomGateways.map((g) => g.id)), label, blind });
+      decidable.push({ lesson, roomIds: new Set(roomGateways.map((g) => g.id)), ref, blind });
     }
 
     // One lesson per class in a period, so the period's students, marks and gate arrivals are read once.
@@ -209,7 +208,7 @@ export class AttendanceEvaluator {
       : [];
     const byStrap = groupBy(sightings, (s) => s.strapId);
 
-    for (const { lesson, roomIds, label, blind } of decidable) {
+    for (const { lesson, roomIds, ref, blind } of decidable) {
       const inClass = students.filter((s) => s.classId === lesson.classId);
       for (const student of inClass) {
         const source = sourceOf.get(student.id);
@@ -228,14 +227,14 @@ export class AttendanceEvaluator {
         if (d.share > 0) {
           exceptions.push({
             schoolId: school.id, type: ExceptionType.LEFT_LESSON, date: day, studentId: student.id, classId: lesson.classId, periodId: period.id,
-            message: `${name} was in ${label} for only ${Math.round(d.share * 100)}% of the lesson.`,
+            message: staffText.partOfLesson(name, ref, Math.round(d.share * 100)),
             dedupeKey: `LEFT_LESSON:${student.id}:${period.id}:${date}`,
           });
         } else if (gate?.arrivedAt && gate.arrivedAt < end && !(gate.leftAt && gate.leftAt < start)) {
           const at = localParts(gate.arrivedAt, school.timezone).time;
           exceptions.push({
             schoolId: school.id, type: ExceptionType.NOT_IN_CLASS, date: day, studentId: student.id, classId: lesson.classId, periodId: period.id,
-            message: `${name} arrived at ${at} but wasn’t in ${label}.`,
+            message: staffText.missedLesson(name, at, ref),
             dedupeKey: `NOT_IN_CLASS:${student.id}:${period.id}:${date}`,
           });
         }
@@ -346,7 +345,12 @@ export class AttendanceEvaluator {
         const where = `${lesson.subject.name} in ${lesson.room.name}`;
         const created = await this.raise({
           schoolId: school.id, type: ExceptionType.NOT_IN_CLASS, date: day, studentId: student.id, classId: lesson.classId, periodId: period.id,
-          message: `${student.firstName} ${student.lastName} came in at ${localParts(arrived.get(student.id)!, school.timezone).time} but hasn’t been in ${lesson.class.name} ${where} (period ${period.number}).`,
+          message: staffText.notJoined(
+            `${student.firstName} ${student.lastName}`,
+            localParts(arrived.get(student.id)!, school.timezone).time,
+            { cls: lesson.class.name, subject: lesson.subject.name, period: period.number },
+            lesson.room.name,
+          ),
           dedupeKey: `NOT_IN_CLASS:${student.id}:${period.id}:${date}`,
         });
         if (!created.count) continue; // already told
@@ -387,7 +391,7 @@ export class AttendanceEvaluator {
       const name = c.student.firstName;
       await this.raise({
         schoolId: school.id, type: ExceptionType.LEFT_EARLY, date: day, studentId: c.studentId,
-        message: `${name} ${c.student.lastName} went out through the gate at ${at} before the end of the school day.`,
+        message: staffText.wentOut(`${name} ${c.student.lastName}`, at),
         dedupeKey: `LEFT_EARLY:${c.studentId}:${date}`,
       });
       await this.notifications.notify([
@@ -416,7 +420,7 @@ export class AttendanceEvaluator {
     for (const g of silent) {
       await this.raise({
         schoolId: school.id, type: ExceptionType.GATEWAY_OFFLINE, date: dbDate(date), gatewayId: g.id,
-        message: `Gateway “${g.name ?? g.serial}”${g.room ? ` in ${g.room.name}` : ''} isn’t reporting. Lessons there switch to manual marking.`,
+        message: staffText.readerSilent(g.name ?? g.serial, g.room?.name),
         dedupeKey: `GATEWAY_OFFLINE:gateway:${g.id}:${date}`,
       });
     }
@@ -431,7 +435,7 @@ export class AttendanceEvaluator {
     for (const s of low) {
       await this.raise({
         schoolId: school.id, type: ExceptionType.LOW_BATTERY, date: dbDate(date), studentId: s.studentId,
-        message: `${s.student!.firstName} ${s.student!.lastName}’s strap battery is at ${s.battery}%. Replace the battery soon.`,
+        message: staffText.lowBattery(`${s.student!.firstName} ${s.student!.lastName}`, s.battery!),
         dedupeKey: `LOW_BATTERY:${s.id}:${month}`,
       });
     }

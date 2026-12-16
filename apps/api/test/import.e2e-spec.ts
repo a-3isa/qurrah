@@ -43,6 +43,7 @@ describe('Excel import (e2e)', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.body);
     expect(wb.worksheets[0].getRow(1).getCell(1).value).toBe('Student code');
+    expect(wb.worksheets[0].getRow(1).values).toContain('Smart band');
   });
 
   it('previews and reports every problem without writing anything', async () => {
@@ -97,6 +98,12 @@ describe('Excel import (e2e)', () => {
     expect(ok.body).toEqual(expect.objectContaining({ create: 1, parents: 1, imported: true }));
     const ziad = (await admin.get('/api/students?q=Ziad').expect(200)).body[0];
     expect(ziad.guardians).toEqual([expect.objectContaining({ relation: 'GUARDIAN', user: expect.objectContaining({ name: 'Samira Omar' }) })]);
+  });
+
+  it('reads a sheet whose column is headed Smart band', async () => {
+    const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email', 'Smart band'];
+    const res = await upload(await sheet([['1004', 'Hana', 'Adel', '4-A', 'Mona Adel', 'mona.adel@example.com', 'DC0D30AA4A12']], header), false);
+    expect(res.body).toEqual(expect.objectContaining({ imported: true, create: 1, straps: 1 }));
   });
 
   it('rejects files that aren’t spreadsheets or lack the columns', async () => {

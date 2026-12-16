@@ -60,9 +60,9 @@ export function AttendanceList({ classId, periodId, date, crumb }: { classId: st
   const reasonFor = (s: any, status: Status) => {
     if (!auto) return undefined;
     if (s.status) return 'Correction';
-    if (!fromStrap(s)) return 'Gateway not working';
+    if (!fromStrap(s)) return 'Smart band reader not working';
     if (status === 'ABSENT') return 'Correction';
-    return s.live?.hasStrap === false ? 'No strap' : 'Strap forgotten';
+    return s.live?.hasStrap === false ? 'No smart band' : 'Smart band forgotten';
   };
 
   async function submit() {

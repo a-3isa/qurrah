@@ -179,7 +179,7 @@ describe('Automatic attendance (e2e)', () => {
     const res = await admin.get(`/api/attendance/exceptions?date=${local.date}`).expect(200);
     const byType = (t: string) => res.body.filter((e: any) => e.type === t);
     expect(byType('NOT_IN_CLASS').map((e: any) => e.student.firstName).sort()).toEqual(['Ali', 'Salma']);
-    expect(byType('GATEWAY_OFFLINE')[0].message).toBe('Lab 1 has no gateway. Mark 4-C Math (period 1) manually.');
+    expect(byType('GATEWAY_OFFLINE')[0].message).toBe('Lab 1 has no smart band reader. Please mark Math with 4-C (period 1) by hand.');
     expect(res.body).toHaveLength(3);
   });
 
