@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Client, login, ownerClient, startApp, KID, kid } from './helpers';
+import { dbDate } from '../src/common/dates';
 import { localParts } from '../src/common/time';
 import { LocationsService } from '../src/devices/locations';
 
@@ -98,6 +99,42 @@ describe('Where students are (e2e)', () => {
     expect(res.schoolHours).toBe(false);
     expect(by.Omar.state).toBe('away');
     expect(by.Yara.state).toBe('left');
+  });
+
+  it('keeps a child who came in and wasn’t heard since on the campus list', async () => {
+    const came = new Date(now - 15 * MIN);
+    // They have to have come in today.
+    if (localParts(came, 'Africa/Cairo').date !== today.date) return;
+    const cls = (await prisma.student.findUniqueOrThrow({ where: { id: ids.Layla } })).classId!;
+    for (const [i, name] of [[6, 'Hala'], [7, 'Nada']] as const) {
+      ids[name] = (await admin.post('/api/students', { ...(await kid(admin)), code: `L${i}`, firstName: name, lastName: 'Test', classId: cls, parent: { relation: 'GUARDIAN', name: 'Guardian', email: `g-L${i}@lo.test.eg` } }).expect(201)).body.id;
+      await admin.post('/api/devices/straps', { mac: mac(i), studentId: ids[name] }).expect(201);
+      await send('GATE', [{ mac: mac(i), rssi: -55, at: came.getTime() }]);
+      await prisma.gatePresence.create({ data: { studentId: ids[name], date: dbDate(today.date), arrivedAt: came } });
+    }
+    const states = async () => {
+      const res = await app.get(LocationsService).now(schoolId, new Date(now));
+      return ['Hala', 'Nada'].map((n) => res.students.find((s) => s.firstName === n)!.state);
+    };
+    // School is on, and no room has a reader that heard them.
+    expect(await states()).toEqual(['missing', 'missing']);
+
+    // Before the first lesson of the day.
+    const soon = new Date(now + 30 * MIN);
+    if (localParts(soon, 'Africa/Cairo').date === today.date) {
+      const period = await prisma.period.findFirstOrThrow({ where: { schoolId } });
+      await prisma.period.update({ where: { id: period.id }, data: { startTime: localParts(soon, 'Africa/Cairo').time, endTime: '23:59' } });
+      const early = await states();
+      await prisma.period.update({ where: { id: period.id }, data: { startTime: period.startTime, endTime: period.endTime } });
+      expect(early).toEqual(['recent', 'recent']);
+    }
+
+    // Marked as gone, or heard at the gate again after arriving: they went out.
+    const later = new Date(now - 14 * MIN);
+    const key = (name: string) => ({ studentId_date: { studentId: ids[name], date: dbDate(today.date) } });
+    await prisma.gatePresence.update({ where: key('Hala'), data: { leftAt: later } });
+    await prisma.gatePresence.update({ where: key('Nada'), data: { lastGateAt: later } });
+    expect(await states()).toEqual(['left', 'left']);
   });
 
   it('gives a student’s day as visits, place by place', async () => {
