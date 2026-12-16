@@ -152,6 +152,19 @@ void test_retry_survives_millis_wrapping_around() {
   TEST_ASSERT_TRUE(r.due(800));
 }
 
+void test_says_why_wifi_failed() {
+  TEST_ASSERT_EQUAL_STRING("no network with this name", wifiProblem(201));
+  for (uint8_t r : {15, 202, 204}) TEST_ASSERT_EQUAL_STRING("wrong password, or the signal is too weak", wifiProblem(r));
+  TEST_ASSERT_EQUAL_STRING("could not connect", wifiProblem(99));
+}
+
+void test_the_tls_line_says_what_the_build_will_do() {
+  TEST_ASSERT_EQUAL_STRING("on", tlsLine(true, false));
+  TEST_ASSERT_EQUAL_STRING("on", tlsLine(true, true));
+  TEST_ASSERT_EQUAL_STRING("off", tlsLine(false, true));
+  TEST_ASSERT_EQUAL_STRING("on (this build always uses TLS; the saved \"off\" is ignored)", tlsLine(false, false));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_keeps_the_loudest_reading_and_when_it_was_heard);
@@ -171,5 +184,7 @@ int main(int, char**) {
   RUN_TEST(test_readers_that_failed_together_come_back_spread_out);
   RUN_TEST(test_retry_is_due_at_once_then_only_after_the_wait);
   RUN_TEST(test_retry_survives_millis_wrapping_around);
+  RUN_TEST(test_says_why_wifi_failed);
+  RUN_TEST(test_the_tls_line_says_what_the_build_will_do);
   return UNITY_END();
 }
