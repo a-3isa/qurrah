@@ -257,6 +257,18 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
       expect((await prisma.attendanceRecord.findFirstOrThrow({ where: { studentId: ids.Layla, date: new Date(`${today}T00:00:00Z`) } })).status).toBe('EXCUSED');
     });
 
+    it('a child excused before the register is taken shows the excuse and saves it', async () => {
+      const id = (await admin.post('/api/students', { ...(await kid(admin)), code: 'X9', firstName: 'Farida', lastName: 'Test', classId, parent: { relation: 'GUARDIAN', name: 'Guardian', email: 'g-x9@ex.test.eg' } }).expect(201)).body.id;
+      const parent = await prisma.studentGuardian.findFirstOrThrow({ where: { studentId: id } });
+      const date = new Date(`${today}T00:00:00Z`);
+      const excuse = await prisma.excuse.create({ data: { schoolId, studentId: id, submittedById: parent.userId, fromDate: date, toDate: date, reason: 'SICK', status: 'APPROVED' } });
+      const roster = (await admin.get(`/api/attendance/classes/${classId}/periods/${periodId}?date=${today}`).expect(200)).body;
+      expect(roster.students.find((s: any) => s.id === id)).toEqual(expect.objectContaining({ status: null, excuse: expect.objectContaining({ status: 'APPROVED' }) }));
+      await mark(id, 'EXCUSED');
+      const record = await prisma.attendanceRecord.findFirstOrThrow({ where: { studentId: id, date } });
+      expect(record.excuseId).toBe(excuse.id);
+    });
+
     it('can’t send another excuse over days that are already excused', async () => {
       const res = await sendPlain(mona, ids.Layla, { fromDate: today, toDate: today, reason: 'SICK' }).expect(400);
       expect(res.body.message).toContain('already excused');

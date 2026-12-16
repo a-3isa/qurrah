@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { minutes, nowCairo, put, timeCairo, todayCairo } from '@/lib/api';
 import { useAction, useApi, useEvery } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
+import { startingStatus } from '@/lib/register';
 import { has, useSession } from '@/lib/session';
 import { NoteModal } from './BehaviourNote';
 import { ABSENCE_TONE, EXCUSE_TONE } from './Lessons';
@@ -42,7 +43,7 @@ export function AttendanceList({ classId, periodId, date, crumb }: { classId: st
   useEvery(REFRESH_MS, roster.reload, !!live);
 
   /** What a child shows before anyone touches them: what's saved, what the strap says, or present. */
-  const start = (s: any): Status => s.status ?? (fromStrap(s) ? (s.live.inRoom ? 'PRESENT' : 'ABSENT') : 'PRESENT');
+  const start = (s: any): Status => startingStatus(s, !!live);
   const shown = (s: any): Status => chosen[s.id] ?? start(s);
 
   const toSave = useMemo(() => {

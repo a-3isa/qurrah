@@ -94,14 +94,12 @@ export class AttendanceService {
     const readOnlyReason = day.open ? access.why : closedReason(day);
     const byStudent = new Map(records.map((r) => [r.studentId, r]));
     const live = await this.liveRoom(schoolId, school, slot, date, students.map((s) => s.id));
-    // Where an absent child's excuse stands (the latest one that covers this day).
-    const excuses = records.some((r) => r.status === AttendanceStatus.ABSENT || r.status === AttendanceStatus.EXCUSED)
-      ? await this.prisma.excuse.findMany({
-          where: { studentId: { in: students.map((s) => s.id) }, fromDate: { lte: dbDate(date) }, toDate: { gte: dbDate(date) } },
-          select: { studentId: true, status: true, reason: true },
-          orderBy: { createdAt: 'asc' },
-        })
-      : [];
+    // Where a child's excuse stands (the latest one that covers this day).
+    const excuses = await this.prisma.excuse.findMany({
+      where: { studentId: { in: students.map((s) => s.id) }, fromDate: { lte: dbDate(date) }, toDate: { gte: dbDate(date) } },
+      select: { studentId: true, status: true, reason: true },
+      orderBy: { createdAt: 'asc' },
+    });
     const excuseOf = new Map(excuses.map((e) => [e.studentId, { status: e.status, reason: e.reason }]));
     return {
       date,

@@ -244,7 +244,8 @@ export class ExcusesService {
     let changed = 0;
     for (const e of excuses) {
       const { count } = await this.prisma.attendanceRecord.updateMany({
-        where: { studentId: e.studentId, date: { gte: e.fromDate, lte: e.toDate }, status: AttendanceStatus.ABSENT },
+        // Absences, and marks already saved as Excused that don't yet say which excuse covers them.
+        where: { studentId: e.studentId, date: { gte: e.fromDate, lte: e.toDate }, OR: [{ status: AttendanceStatus.ABSENT }, { status: AttendanceStatus.EXCUSED, excuseId: null }] },
         data: { status: AttendanceStatus.EXCUSED, excuseId: e.id },
       });
       changed += count;
