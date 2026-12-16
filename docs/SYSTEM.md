@@ -262,7 +262,7 @@ Clubs and after-school activities. Student Affairs sets them up under **Clubs & 
   - Otherwise **Absent**.
 - **Missing from a lesson:** 10 minutes into the lesson, a child who came to school but hasn't been in the room is reported to the parents and the dashboard (section 5).
 - **Left early:** a child heard at the gate and then nowhere inside for **10 minutes** during the school day is reported to the parents and the admins.
-- **Gateway offline:** if a room's gateway hasn't reported for **5 minutes**, that lesson can't be decided by straps. The dashboard asks for a manual mark, and so does a room with no gateway (a lab, say).
+- **Gateway offline:** if a room’s readers were silent for more than **5 minutes in total** during a lesson, the whole lesson goes to manual marking, even for children clearly heard, and so does a room with no reader (a lab, say). The dashboard asks for a manual mark. A shorter silence is left out of the 70% calculation and counts against nobody. Readings a reader kept and sent afterwards count as heard. While a lesson is on, parents aren’t told a child is missing from a room that has missed that much of it.
 - **Low battery:** a strap at **20%** or below is flagged once.
 - **All of these numbers can be changed per school.**
 - **Raw readings** are kept for 7 days, then deleted. Attendance records are kept.

@@ -53,14 +53,36 @@ export interface PeriodDecision {
 
 const MINUTE = 60_000;
 
+/** A reader reports every few seconds, so nothing for this long is a silence worth remembering. */
+export const SILENCE_MS = 90_000;
+export interface ReaderLog { silences: { from: Date; to: Date }[]; heardAt: Date[] }
+
+/** The lesson's minutes in which no reader of the room was listening. Readings sent late count as listening. */
+export function blindMinutes(start: Date, end: Date, readers: ReaderLog[]): Set<number> {
+  const slots = Math.max(1, Math.round((end.getTime() - start.getTime()) / MINUTE));
+  const blind = new Set<number>();
+  for (let i = 0; i < slots; i++) {
+    const from = start.getTime() + i * MINUTE;
+    const to = Math.min(from + MINUTE, end.getTime());
+    const listening = readers.some(
+      (r) =>
+        !r.silences.some((s) => s.from.getTime() <= from && s.to.getTime() >= to) ||
+        r.heardAt.some((h) => h.getTime() >= from && h.getTime() < from + MINUTE),
+    );
+    if (!listening) blind.add(i);
+  }
+  return blind;
+}
+
 /**
  * Decides one student's attendance in one lesson from their strap's sightings.
  *
  * The lesson is split into one-minute slots. In each slot the strap belongs to
  * the gateway that heard it loudest anywhere in the school, so a strap heard
- * weakly through the wall from the next classroom isn't counted here.
+ * weakly through the wall from the next classroom isn't counted here. Minutes in
+ * `blind`, when the room's readers weren't listening, count neither way.
  */
-export function decidePeriod(sights: Sight[], roomGateways: Set<string>, start: Date, end: Date, rules: DetectionRules['room']): PeriodDecision {
+export function decidePeriod(sights: Sight[], roomGateways: Set<string>, start: Date, end: Date, rules: DetectionRules['room'], blind: Set<number> = new Set()): PeriodDecision {
   const slots = Math.max(1, Math.round((end.getTime() - start.getTime()) / MINUTE));
   const loudest = new Map<number, Sight>();
   for (const s of sights) {
@@ -75,8 +97,10 @@ export function decidePeriod(sights: Sight[], roomGateways: Set<string>, start: 
 
   const firstSlot = inRoom[0][0];
   const firstSeenAt = inRoom[0][1].seenAt;
-  const share = inRoom.length / slots;
-  const late = firstSlot >= rules.lateAfterMinutes;
+  const share = inRoom.length / Math.max(1, slots - blind.size);
+  // Late only if the readers were listening at some point before the cut-off and didn't hear them.
+  const couldHaveHeard = Array.from({ length: rules.lateAfterMinutes }, (_, i) => i).some((i) => !blind.has(i));
+  const late = firstSlot >= rules.lateAfterMinutes && couldHaveHeard;
   const status = late ? AttendanceStatus.LATE : share >= rules.presentShare ? AttendanceStatus.PRESENT : AttendanceStatus.ABSENT;
   return { status, firstSeenAt, secondsInRoom: inRoom.length * 60, share: Math.round(share * 100) / 100 };
 }
