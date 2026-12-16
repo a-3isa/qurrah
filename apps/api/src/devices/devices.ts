@@ -26,7 +26,7 @@ export class ClaimGatewayDto {
   @IsString() claimCode: string;
   @IsString() @MinLength(1) name: string;
   @IsEnum(GatewayKind) kind: GatewayKind;
-  @ValidateIf((o) => o.kind === GatewayKind.ROOM) @IsString() roomId?: string;
+  @ValidateIf((o) => o.kind === GatewayKind.ROOM) @IsString({ message: 'Please choose the room this reader is in.' }) roomId?: string;
 }
 
 export class UpdateGatewayDto {

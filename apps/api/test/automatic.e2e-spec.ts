@@ -83,7 +83,8 @@ describe('Automatic attendance (e2e)', () => {
     }
     await owner.post('/api/owner/gateways', { serial: 'NVTEST-GATE' }).expect(409);
     await admin.post('/api/devices/gateways/claim', { claimCode: gw.GATE.claimCode, name: 'Gate A', kind: 'GATE' }).expect(201);
-    await admin.post('/api/devices/gateways/claim', { claimCode: gw.R204.claimCode, name: 'Room 204', kind: 'ROOM' }).expect(400); // needs a room
+    const noRoom = await admin.post('/api/devices/gateways/claim', { claimCode: gw.R204.claimCode, name: 'Room 204', kind: 'ROOM' }).expect(400); // needs a room
+    expect(JSON.stringify(noRoom.body.message)).toContain('Please choose the room this reader is in.');
     await admin.post('/api/devices/gateways/claim', { claimCode: gw.R204.claimCode, name: 'Room 204', kind: 'ROOM', roomId: ids.room204 }).expect(201);
     await admin.post('/api/devices/gateways/claim', { claimCode: gw.R205.claimCode, name: 'Room 205', kind: 'ROOM', roomId: ids.room205 }).expect(201);
     await admin.post('/api/devices/gateways/claim', { claimCode: 'GW-NOPE-NOPE', name: 'X', kind: 'GATE' }).expect(404);
