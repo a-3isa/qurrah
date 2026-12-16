@@ -114,7 +114,7 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
       // Layla's parents said they know: no alert however long it takes.
       expect(await prisma.attendanceException.count({ where: { schoolId, studentId: ids.Layla, type: 'ABSENT_UNKNOWN' } })).toBe(0);
       const urgent = (await titles(admin)).filter((t: string) => t.includes('Ali Test'));
-      expect(urgent).toHaveLength(1);
+      expect(urgent).toEqual(['attendance.urgentAbsence: URGENT: Ali Test isn’t at school and the parents haven’t answered']);
     });
 
     it('a late “Yes” after the alert is noted on it, and the alert stays for staff', async () => {

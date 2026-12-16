@@ -369,6 +369,7 @@ const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
   [/^(\w+) must look like (.+)$/, (_, field, example) => `يجب كتابة «${field}» بصيغة مثل ${example}.`],
   // What staff read in their notifications on Today
   [/^URGENT: (.+) isn’t at school and the parents don’t know where$/, (_, n) => `عاجل: ${n} غير موجود في المدرسة، ولا يعلم أولياء الأمور مكان وجوده`],
+  [/^URGENT: (.+) isn’t at school and the parents haven’t answered$/, (_, n) => `عاجل: ${n} غير موجود في المدرسة، ولم يردّ أولياء الأمور بعد`],
   [/^(.+) sent an excuse for (.+)$/, (_, parent, child) => `عذر غياب جديد من ${parent} عن ${child}`],
   [/^(.+) booked a meeting about (.+)$/, (_, parent, child) => `طلب حجز مقابلة من ${parent} بخصوص ${child}`],
   [/^(.+) cancelled the meeting on (.+) at (.+)$/, (_, parent, day, time) => `إلغاء مقابلة يوم ${day} الساعة ${time} من ${parent}`],
