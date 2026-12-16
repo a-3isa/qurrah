@@ -89,4 +89,18 @@ struct Retry {
   void succeeded() { failures = 0; }
 };
 
+/** Why Wi-Fi did not connect, from the ESP32's disconnect reason code. */
+inline const char* wifiProblem(uint8_t reason) {
+  if (reason == 201) return "no network with this name";
+  if (reason == 15 || reason == 202 || reason == 204) return "wrong password, or the signal is too weak";
+  return "could not connect";
+}
+
+/** What `show` prints after tls=: what this build will do, not just the saved setting. */
+inline const char* tlsLine(bool stored, bool plainAllowed) {
+  if (stored) return "on";
+  if (plainAllowed) return "off";
+  return "on (this build always uses TLS; the saved \"off\" is ignored)";
+}
+
 }  // namespace sightings

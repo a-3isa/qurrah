@@ -2,6 +2,7 @@
 #pragma once
 #include <Arduino.h>
 #include <Preferences.h>
+#include <sightings.h>
 
 struct GatewayConfig {
   String wifiSsid;
@@ -52,10 +53,15 @@ struct GatewayConfig {
   }
 
   void print(Stream& out) const {
+#ifdef ALLOW_PLAIN_MQTT
+    const bool plain = true;
+#else
+    const bool plain = false;
+#endif
     out.printf("wifi      %s\n", wifiSsid.c_str());
     out.printf("serial    %s\n", serial.c_str());
     out.printf("secret    %s\n", secret.length() ? "(set)" : "(not set)");
-    out.printf("mqtt      %s:%u tls=%s\n", mqttHost.c_str(), mqttPort, mqttTls ? "on" : "off");
+    out.printf("mqtt      %s:%u tls=%s\n", mqttHost.c_str(), mqttPort, sightings::tlsLine(mqttTls, plain));
     out.printf("prefix    %s\n", macPrefix.c_str());
     out.printf("minRssi   %d\n", minRssi);
     out.printf("reportMs  %lu\n", (unsigned long)reportMs);

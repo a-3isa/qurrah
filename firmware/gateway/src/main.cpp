@@ -21,6 +21,8 @@
 #include "config.h"
 #include "ca_cert.h"
 
+static_assert(CONFIG_BT_NIMBLE_MAX_CONNECTIONS >= 1, "The ESP32 Bluetooth controller does not start with 0 connections");
+
 #ifndef FIRMWARE_VERSION
 #define FIRMWARE_VERSION "dev"
 #endif
@@ -45,6 +47,7 @@ sightings::Backlog backlog;
 // spread over that time instead of all within the same second.
 sightings::Retry mqttRetry(2000, 60000);
 sightings::Retry wifiRetry(5000, 120000);
+static volatile uint8_t wifiReason = 0;  // why the last Wi-Fi try failed; set on the Wi-Fi task
 
 uint64_t nowMs() {
   struct timeval tv;
@@ -104,6 +107,8 @@ void connectWifi() {
     configTime(0, 0, "pool.ntp.org", "time.google.com");
   } else {
     wifiRetry.failed(millis(), esp_random());
+    Serial.printf("Wi-Fi: %s (reason %u), next try in %u s\n", sightings::wifiProblem(wifiReason),
+                  (unsigned)wifiReason, (unsigned)(wifiRetry.wait / 1000));
   }
 }
 
@@ -217,6 +222,7 @@ void setup() {
   esp_task_wdt_init(30, true);
   esp_task_wdt_add(nullptr);
   cfg.load();
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { wifiReason = info.wifi_sta_disconnected.reason; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   Serial.printf("\nSchool platform gateway %s\n", FIRMWARE_VERSION);
   if (!cfg.complete()) {
     Serial.println("Not configured yet. Type help.");
