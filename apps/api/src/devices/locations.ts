@@ -66,7 +66,9 @@ export class LocationsService {
     // A child not heard for a while is only a worry while school is on.
     const periods = await this.prisma.period.findMany({ where: { schoolId }, orderBy: { startTime: 'asc' }, select: { startTime: true, endTime: true } });
     const lastEnd = periods.reduce((m, p) => (p.endTime > m ? p.endTime : m), '00:00');
-    const schoolHours = school.schoolDays.includes(dayOfWeek) && periods.length > 0 && time >= periods[0].startTime && time <= lastEnd && (await this.calendar.isOpen(school, date));
+    const openDay = school.schoolDays.includes(dayOfWeek) && periods.length > 0 && (await this.calendar.isOpen(school, date));
+    const schoolHours = openDay && time >= periods[0].startTime && time <= lastEnd;
+    const beforeLessons = openDay && time < periods[0].startTime;
     const byStrap = await this.lastHeard(schoolId, minRssi, dayStart, at);
     const places = await this.places(schoolId);
     const [students, gate] = await Promise.all([
@@ -77,7 +79,7 @@ export class LocationsService {
       }),
       this.prisma.gatePresence.findMany({ where: { date: dbDate(date), student: { schoolId } } }),
     ]);
-    const arrivals = new Map(gate.map((g) => [g.studentId, g.arrivedAt]));
+    const arrivals = new Map(gate.map((g) => [g.studentId, g]));
 
     return {
       at: at.toISOString(),
@@ -92,7 +94,12 @@ export class LocationsService {
         else if (age === null) state = 'notSeen';
         else if (age <= HERE_MS) state = 'here';
         else if (age <= MISSING_MS) state = 'recent';
-        else if (place?.kind === 'GATE') state = 'left';
+        else if (place?.kind === 'GATE') {
+          const p = arrivals.get(s.id);
+          // Came in, and nothing since says they went out: in a room with no reader, say.
+          const stillIn = !!p?.arrivedAt && !p.leftAt && !(p.lastGateAt && p.lastGateAt > p.arrivedAt);
+          state = stillIn && schoolHours ? 'missing' : stillIn && beforeLessons ? 'recent' : 'left';
+        }
         else state = schoolHours ? 'missing' : 'away';
         return {
           id: s.id,
@@ -102,7 +109,7 @@ export class LocationsService {
           state,
           place,
           seenAt: seen?.seenAt ?? null,
-          arrivedAt: arrivals.get(s.id) ?? null,
+          arrivedAt: arrivals.get(s.id)?.arrivedAt ?? null,
         };
       }),
     };

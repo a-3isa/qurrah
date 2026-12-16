@@ -162,7 +162,7 @@ All messages arrive as **app notifications**, and every one is also kept in the 
 | **10 minutes into a lesson**, the child came to school but isn't in the lesson's room | "**Salma was absent from Math in Room 204.** Salma came in through the gate at 07:42 but hasn't been in Math in Room 204 since it started at 09:50. The school has been told." |
 | The teacher then marks that child present | "Salma is in Math in Room 204. The teacher marked Salma present … Ignore the earlier message." |
 | The child goes out through the gate during the school day and isn't heard again | "Salma left school early." The admins are told too. |
-| At the school's fixed time (08:15), the child is absent and not accounted for, and no excuse covers the day | "Salma didn't come to school today. Do you know why?" with **Yes** and **No** (see Excuses below). Sent once per day. |
+| At the school's fixed time (08:15), the child is absent and not accounted for, is not known to be at school (came through a gate, or was heard in their lesson’s room), and no excuse covers the day | "Salma didn't come to school today. Do you know why?" with **Yes** and **No** (see Excuses below). Sent once per day. |
 | The school decides an excuse | "The school accepted Salma's excuse", or "did not accept" with the school's reason. |
 
 **Rules about who is told:**
@@ -175,7 +175,7 @@ All messages arrive as **app notifications**, and every one is also kept in the 
 
 A parent can excuse an absence from the app, and the system asks for one when a child doesn't come.
 
-- **The question.** At the fixed time, a child who has no lesson marked present, late, excused or on a trip, and who has no excuse for that day, triggers the question above to every parent who may be told about the child.
+- **The question.** At the fixed time, a child who has no lesson marked present, late, excused or on a trip, and who has no excuse for that day, triggers the question above to every parent who may be told about the child. A child known to be at school is never asked about or reported: one who came through a gate, has a lesson marked present or late, or was heard in their lesson’s room for any part of a lesson the readers decided. A teacher’s manual **Absent** overrides only the last of these. Once the child is at school, the question leaves the app and no urgent alert is raised.
   - **Yes:** the app opens the excuse form for today. Sending an excuse also counts as "Yes".
   - **No, or no answer in 15 minutes:** an **urgent alert** goes up on the dashboard: a red banner on every page, an urgent item in Follow-ups with the parents' phone numbers, and a message to every admin. It closes by itself when the child is marked present or heard at the gate (the parents are told), or staff close it with a note.
   - The first reply from either parent counts. A "Yes" after the alert is noted on it, and the alert stays for staff.
@@ -262,7 +262,7 @@ Clubs and after-school activities. Student Affairs sets them up under **Clubs & 
   - Otherwise **Absent**.
 - **Missing from a lesson:** 10 minutes into the lesson, a child who came to school but hasn't been in the room is reported to the parents and the dashboard (section 5).
 - **Left early:** a child heard at the gate and then nowhere inside for **10 minutes** during the school day is reported to the parents and the admins.
-- **Gateway offline:** if a room's gateway hasn't reported for **5 minutes**, that lesson can't be decided by straps. The dashboard asks for a manual mark, and so does a room with no gateway (a lab, say).
+- **Gateway offline:** if a room’s readers were silent for more than **5 minutes in total** during a lesson, the whole lesson goes to manual marking, even for children clearly heard, and so does a room with no reader (a lab, say). The dashboard asks for a manual mark. A shorter silence is left out of the 70% calculation and counts against nobody. Readings a reader kept and sent afterwards count as heard. While a lesson is on, parents aren’t told a child is missing from a room that has missed that much of it.
 - **Low battery:** a strap at **20%** or below is flagged once.
 - **All of these numbers can be changed per school.**
 - **Raw readings** are kept for 7 days, then deleted. Attendance records are kept.

@@ -10,6 +10,7 @@ import { LocationsService } from '../devices/locations';
 import { rulesFor } from '../devices/rules';
 import { dbDate, isoDate, weekday } from '../common/dates';
 import { DayStatus, SchoolCalendar } from '../setup/calendar';
+import { atSchool, atSchoolKey } from './at-school';
 import { toMinutes } from '../common/validation';
 
 export interface Mark {
@@ -93,14 +94,12 @@ export class AttendanceService {
     const readOnlyReason = day.open ? access.why : closedReason(day);
     const byStudent = new Map(records.map((r) => [r.studentId, r]));
     const live = await this.liveRoom(schoolId, school, slot, date, students.map((s) => s.id));
-    // Where an absent child's excuse stands (the latest one that covers this day).
-    const excuses = records.some((r) => r.status === AttendanceStatus.ABSENT || r.status === AttendanceStatus.EXCUSED)
-      ? await this.prisma.excuse.findMany({
-          where: { studentId: { in: students.map((s) => s.id) }, fromDate: { lte: dbDate(date) }, toDate: { gte: dbDate(date) } },
-          select: { studentId: true, status: true, reason: true },
-          orderBy: { createdAt: 'asc' },
-        })
-      : [];
+    // Where a child's excuse stands (the latest one that covers this day).
+    const excuses = await this.prisma.excuse.findMany({
+      where: { studentId: { in: students.map((s) => s.id) }, fromDate: { lte: dbDate(date) }, toDate: { gte: dbDate(date) } },
+      select: { studentId: true, status: true, reason: true },
+      orderBy: { createdAt: 'asc' },
+    });
     const excuseOf = new Map(excuses.map((e) => [e.studentId, { status: e.status, reason: e.reason }]));
     return {
       date,
@@ -438,12 +437,15 @@ export class AttendanceService {
       this.prisma.excuse.findFirst({ where: { studentId, fromDate: { lte: day }, toDate: { gte: day } }, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, reason: true, decisionNote: true } }),
     ]);
 
+    // Nobody is asked where a child is once the child is known to be at school.
+    const here = notice && (await atSchool(this.prisma, [{ studentId, date: day }])).size > 0;
+
     return {
       date,
       arrivedAt: presence?.arrivedAt ?? null,
       leftAt: presence?.leftAt ?? null,
       place,
-      check: notice ? { askedAt: notice.sentAt, answer: notice.answer, alerted: !!notice.alertedAt } : null,
+      check: notice && !here ? { askedAt: notice.sentAt, answer: notice.answer, alerted: !!notice.alertedAt } : null,
       excuse,
       lessons: [...rows.values()].sort((a, b) => a.period - b.period),
     };
@@ -461,7 +463,7 @@ export class AttendanceService {
       // No "absent today" on a weekend, holiday or break.
       if (!school.schoolDays.includes(dayOfWeek) || toMinutes(time) < toMinutes(school.absenceNoticeTime) || !(await this.calendar.isOpen(school, date))) continue;
       const day = dbDate(date);
-      const absent = await this.prisma.student.findMany({
+      const marked = await this.prisma.student.findMany({
         where: {
           schoolId: school.id,
           active: true,
@@ -472,6 +474,9 @@ export class AttendanceService {
         },
         include: { guardians: { where: { restricted: false } } },
       });
+      // Absent from a lesson is not absent from school: the gate or the room's reader may have seen them.
+      const here = await atSchool(this.prisma, marked.map((s) => ({ studentId: s.id, date: day })));
+      const absent = marked.filter((s) => !here.has(atSchoolKey(s.id, day)));
       if (!absent.length) continue;
       // The notice row is the lock: a second run can't send twice.
       const created = await this.prisma.$queryRaw<{ studentId: string }[]>`

@@ -684,8 +684,21 @@ model Gateway {
   school    School?    @relation(fields: [schoolId], references: [id], onDelete: SetNull)
   room      Room?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
   sightings Sighting[]
+  silences  GatewaySilence[]
 
   @@index([schoolId])
+}
+
+// A stretch in which a reader reported nothing, stored when it is heard again. Kept as long as the readings.
+model GatewaySilence {
+  id        String   @id @default(cuid())
+  gatewayId String
+  from      DateTime
+  to        DateTime
+
+  gateway Gateway @relation(fields: [gatewayId], references: [id], onDelete: Cascade)
+
+  @@index([gatewayId, to])
 }
 
 // A student's FSC-BP107D strap, identified by its BLE MAC address.

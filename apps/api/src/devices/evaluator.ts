@@ -6,7 +6,7 @@ import { localParts, zonedTime } from '../common/time';
 import { dbDate } from '../common/dates';
 import { toMinutes } from '../common/validation';
 import { SchoolCalendar } from '../setup/calendar';
-import { decidePeriod, DetectionRules, rulesFor, Sight } from './rules';
+import { blindMinutes, decidePeriod, DetectionRules, ReaderLog, rulesFor, Sight } from './rules';
 
 const MINUTE = 60_000;
 // Wait this long after a period ends before deciding it, so late batches arrive.
@@ -82,6 +82,7 @@ export class AttendanceEvaluator {
         if (n < PURGE_BATCH) break;
       }
     }
+    await this.prisma.gatewaySilence.deleteMany({ where: { to: { lt: before } } });
     return removed;
   }
 
@@ -117,6 +118,30 @@ export class AttendanceEvaluator {
     return this.prisma.attendanceException.createMany({ data: [data], skipDuplicates: true });
   }
 
+  /** When each of these readers was silent between two times, and in which minutes its readings say otherwise. */
+  private async readerLogs(schoolId: string, gateways: { id: string; lastSeenAt: Date | null }[], start: Date, end: Date) {
+    const logs = new Map<string, ReaderLog>(gateways.map((g) => [g.id, { silences: [], heardAt: [] }]));
+    if (!gateways.length) return logs;
+    const stored = await this.prisma.gatewaySilence.findMany({
+      where: { gatewayId: { in: gateways.map((g) => g.id) }, from: { lt: end }, to: { gt: start } },
+      select: { gatewayId: true, from: true, to: true },
+    });
+    for (const s of stored) logs.get(s.gatewayId)!.silences.push(s);
+    // A silence still going on hasn't been stored yet.
+    for (const g of gateways) {
+      if (!g.lastSeenAt || end.getTime() - g.lastSeenAt.getTime() >= MINUTE) logs.get(g.id)!.silences.push({ from: g.lastSeenAt ?? new Date(0), to: end });
+    }
+    const silent = [...logs].filter(([, log]) => log.silences.length).map(([id]) => id);
+    if (!silent.length) return logs;
+    const heard = await this.prisma.$queryRaw<{ gatewayId: string; minute: Date }[]>(Prisma.sql`
+      SELECT DISTINCT "gatewayId", date_trunc('minute', "seenAt") AS minute
+      FROM "Sighting"
+      WHERE "schoolId" = ${schoolId} AND "gatewayId" IN (${Prisma.join(silent)})
+        AND "seenAt" >= (${start}::timestamptz AT TIME ZONE 'UTC') AND "seenAt" < (${end}::timestamptz AT TIME ZONE 'UTC')`);
+    for (const h of heard) logs.get(h.gatewayId)!.heardAt.push(h.minute);
+    return logs;
+  }
+
   /** Decides every lesson of one finished period from strap sightings. */
   async evaluatePeriod(school: School, rules: DetectionRules, date: string, period: { id: string; number: number; startTime: string; endTime: string }) {
     const day = dbDate(date);
@@ -129,15 +154,18 @@ export class AttendanceEvaluator {
     const aways = await this.prisma.classAway.findMany({ where: { schoolId: school.id, date: day } });
     const exceptions: ExceptionData[] = [];
 
-    const decidable: { lesson: (typeof lessons)[number]; roomIds: Set<string>; label: string }[] = [];
+    const roomReaders = new Map(lessons.flatMap((l) => l.room.gateways.filter((g) => g.kind === GatewayKind.ROOM).map((g) => [g.id, g] as const)));
+    const logs = await this.readerLogs(school.id, [...roomReaders.values()], start, end);
+
+    const decidable: { lesson: (typeof lessons)[number]; roomIds: Set<string>; label: string; blind: Set<number> }[] = [];
     for (const lesson of lessons) {
       const away = aways.some((a) => a.classId === lesson.classId && (a.fromPeriod == null || (a.fromPeriod <= period.number && period.number <= a.toPeriod!)));
       if (away) continue;
       const label = `${lesson.class.name} ${lesson.subject.name} (period ${period.number})`;
 
       const roomGateways = lesson.room.gateways.filter((g) => g.kind === GatewayKind.ROOM);
-      const alive = roomGateways.filter((g) => g.lastSeenAt && g.lastSeenAt.getTime() >= end.getTime() - rules.gatewayOfflineMinutes * MINUTE);
-      if (!alive.length) {
+      const blind = blindMinutes(start, end, roomGateways.map((g) => logs.get(g.id)!));
+      if (!roomGateways.length || blind.size > rules.gatewayOfflineMinutes) {
         // No working gateway: the class falls back to manual marking (decision C17).
         exceptions.push({
           schoolId: school.id, type: ExceptionType.GATEWAY_OFFLINE, date: day, classId: lesson.classId, periodId: period.id,
@@ -148,7 +176,7 @@ export class AttendanceEvaluator {
         });
         continue;
       }
-      decidable.push({ lesson, roomIds: new Set(roomGateways.map((g) => g.id)), label });
+      decidable.push({ lesson, roomIds: new Set(roomGateways.map((g) => g.id)), label, blind });
     }
 
     // One lesson per class in a period, so the period's students, marks and gate arrivals are read once.
@@ -181,12 +209,12 @@ export class AttendanceEvaluator {
       : [];
     const byStrap = groupBy(sightings, (s) => s.strapId);
 
-    for (const { lesson, roomIds, label } of decidable) {
+    for (const { lesson, roomIds, label, blind } of decidable) {
       const inClass = students.filter((s) => s.classId === lesson.classId);
       for (const student of inClass) {
         const source = sourceOf.get(student.id);
         if (source === AttendanceSource.MANUAL) continue; // a person's mark always wins
-        const d = decidePeriod(byStrap.get(student.strap!.id) ?? [], roomIds, start, end, rules.room);
+        const d = decidePeriod(byStrap.get(student.strap!.id) ?? [], roomIds, start, end, rules.room, blind);
         const decided = { status: d.status, firstSeenAt: d.firstSeenAt, secondsSeen: d.secondsInRoom };
         if (source) {
           // Only when a period is decided again.
@@ -294,7 +322,15 @@ export class AttendanceEvaluator {
       });
       const arrived = new Map(stillIn.map((p) => [p.studentId, p.arrivedAt!]));
       const marked = new Set(marks.map((m) => m.studentId)); // the teacher already decided
-      const candidates = students.filter((s) => arrived.has(s.id) && !marked.has(s.id));
+      let candidates = students.filter((s) => arrived.has(s.id) && !marked.has(s.id));
+      if (!candidates.length) continue;
+      // A room whose readers missed much of the lesson so far can't say who is missing. Those children
+      // aren't settled: the teacher marks them when the lesson ends.
+      const readers = new Map(lessons.flatMap((l) => l.room.gateways).map((g) => [g.id, g]));
+      const rooms = [...new Set(candidates.map((s) => s.classId!))].map((id) => [id, watched.get(id)!.roomIds] as const);
+      const logs = await this.readerLogs(school.id, [...new Set(rooms.flatMap(([, ids]) => [...ids]))].map((id) => readers.get(id)!), start, now);
+      const deaf = new Set(rooms.filter(([, ids]) => blindMinutes(start, now, [...ids].map((id) => logs.get(id)!)).size > rules.gatewayOfflineMinutes).map(([id]) => id));
+      candidates = candidates.filter((s) => !deaf.has(s.classId!));
       if (!candidates.length) continue;
       const sightings = await this.prisma.sighting.findMany({
         where: { schoolId: school.id, strapId: { in: candidates.map((s) => s.strap!.id) }, seenAt: { gte: start, lte: now } },

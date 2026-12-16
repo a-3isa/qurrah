@@ -1,4 +1,4 @@
-import { confirmsArrival, decidePeriod, DEFAULT_RULES, normaliseMac, rulesFor } from './rules';
+import { blindMinutes, confirmsArrival, decidePeriod, DEFAULT_RULES, normaliseMac, rulesFor } from './rules';
 
 const start = new Date('2026-09-30T05:00:00Z'); // 08:00 Cairo
 const end = new Date('2026-09-30T05:45:00Z');
@@ -37,6 +37,35 @@ describe('decidePeriod', () => {
   it('ignores sightings outside the lesson or too quiet', () => {
     const sights = [...every('G-204', -95, 0, 45), { gatewayId: 'G-204', rssi: -50, seenAt: at(50) }];
     expect(decidePeriod(sights, room, start, end, rules).status).toBe('ABSENT');
+  });
+});
+
+describe('a reader that was silent', () => {
+  const room = new Set(['G-204']);
+  const rules = DEFAULT_RULES.room;
+  const quiet = { silences: [{ from: at(10, 20), to: at(26, 10) }], heardAt: [] as Date[] };
+  const slots = (from: number, to: number) => new Set(Array.from({ length: to - from }, (_, i) => from + i));
+
+  it('counts only the minutes it missed from end to end', () => {
+    expect(blindMinutes(start, end, [quiet])).toEqual(slots(11, 26));
+  });
+
+  it('counts readings sent late as listening', () => {
+    expect(blindMinutes(start, end, [{ ...quiet, heardAt: [at(12, 5), at(13, 5)] }]).size).toBe(13);
+  });
+
+  it('is not blind while another reader in the room was listening', () => {
+    expect(blindMinutes(start, end, [quiet, { silences: [], heardAt: [] }]).size).toBe(0);
+  });
+
+  it('leaves the missed minutes out of the share of the lesson', () => {
+    const sights = every('G-204', -60, 0, 28);
+    expect(decidePeriod(sights, room, start, end, rules).status).toBe('ABSENT');
+    expect(decidePeriod(sights, room, start, end, rules, slots(40, 45)).status).toBe('PRESENT');
+  });
+
+  it('does not call a child late for minutes nobody could have heard', () => {
+    expect(decidePeriod(every('G-204', -60, 10, 45), room, start, end, rules, slots(0, 10)).status).toBe('PRESENT');
   });
 });
 

@@ -10,6 +10,7 @@ import { DATE_RE, dbDate, isoDate } from '../common/dates';
 import { localParts } from '../common/time';
 import { NotificationsService } from '../notifications/notifications';
 import { sniff } from '../students/files';
+import { atSchool, atSchoolKey } from '../attendance/at-school';
 
 /** A parent can send an excuse for an absence up to this many days afterwards. */
 export const EXCUSE_WINDOW_DAYS = 7;
@@ -47,6 +48,13 @@ const excuseView = {
 } satisfies Prisma.ExcuseSelect;
 
 type ExcuseRow = Prisma.ExcuseGetPayload<{ select: typeof excuseView }>;
+/** Why staff are told to find a child: the parent said they don't know, or didn't answer in time. */
+type AlertReason = 'UNKNOWN' | 'NO_ANSWER';
+const ALERT_WORDS: Record<AlertReason, { title: string; parents: string }> = {
+  UNKNOWN: { title: 'the parents don’t know where', parents: 'said they don’t know where the child is' },
+  NO_ANSWER: { title: 'the parents haven’t answered', parents: `didn’t answer within ${ALERT_AFTER_MINUTES} minutes` },
+};
+
 const present = ({ fileMime, fileSize, ...e }: ExcuseRow) => ({ ...e, hasFile: !!fileMime, fileMime, fileSize });
 
 @Injectable()
@@ -143,8 +151,8 @@ export class ExcusesService {
     if (notice.answer) return { answer: notice.answer, alerted: !!notice.alertedAt };
     const answer = dto.knows ? AbsenceAnswer.KNOWS : AbsenceAnswer.DOESNT_KNOW;
     const { count } = await this.prisma.absenceNotice.updateMany({ where: { studentId, date: notice.date, answer: null }, data: { answer, answeredAt: now, answeredById: user.id } });
-    if (count && !dto.knows) await this.raiseAlert(studentId, dto.date, 'said they don’t know where the child is', now);
-    return { answer, alerted: !dto.knows || !!notice.alertedAt };
+    const raised = count && !dto.knows ? await this.raiseAlert(studentId, dto.date, 'UNKNOWN', now) : false;
+    return { answer, alerted: raised || !!notice.alertedAt };
   }
 
   /** The parent sent an excuse: they know. Stops the clock, and tells staff who are already looking. */
@@ -236,7 +244,8 @@ export class ExcusesService {
     let changed = 0;
     for (const e of excuses) {
       const { count } = await this.prisma.attendanceRecord.updateMany({
-        where: { studentId: e.studentId, date: { gte: e.fromDate, lte: e.toDate }, status: AttendanceStatus.ABSENT },
+        // Absences, and marks already saved as Excused that don't yet say which excuse covers them.
+        where: { studentId: e.studentId, date: { gte: e.fromDate, lte: e.toDate }, OR: [{ status: AttendanceStatus.ABSENT }, { status: AttendanceStatus.EXCUSED, excuseId: null }] },
         data: { status: AttendanceStatus.EXCUSED, excuseId: e.id },
       });
       changed += count;
@@ -295,7 +304,8 @@ export class ExcusesService {
   // ---- the "didn't come" alert -----------------------------------------------
 
   /** Tells the dashboard to find the child: an urgent follow-up, and a message to every admin. Once per child per day. */
-  async raiseAlert(studentId: string, date: string, why: string, now = new Date()) {
+  async raiseAlert(studentId: string, date: string, why: AlertReason, now = new Date()) {
+    if ((await atSchool(this.prisma, [{ studentId, date: dbDate(date) }])).size) return false;
     const locked = await this.prisma.absenceNotice.updateMany({ where: { studentId, date: dbDate(date), alertedAt: null }, data: { alertedAt: now } });
     if (!locked.count) return false;
     await this.alertFor([{ studentId, date: dbDate(date) }], why);
@@ -303,7 +313,7 @@ export class ExcusesService {
   }
 
   /** For notices just locked (alertedAt set): a follow-up for Student Affairs, and an urgent message to each admin. */
-  private async alertFor(locked: { studentId: string; date: Date }[], why: string) {
+  private async alertFor(locked: { studentId: string; date: Date }[], why: AlertReason) {
     if (!locked.length) return;
     const students = await this.prisma.student.findMany({
       where: { id: { in: [...new Set(locked.map((l) => l.studentId))] } },
@@ -323,12 +333,12 @@ export class ExcusesService {
       const { schoolId, id: studentId } = student;
       const calls = student.guardians.map((g) => `${g.user.name}${g.user.phone ? ` ${g.user.phone}` : ''}`).join(', ');
       const full = `${student.firstName} ${student.lastName}`;
-      const message = `${full}${student.class ? ` (${student.class.name})` : ''} didn’t come to school and the parents ${why}. Call the parents to find out where ${student.firstName} is: ${calls || 'no number on file'}.`;
+      const message = `${full}${student.class ? ` (${student.class.name})` : ''} didn’t come to school and the parents ${ALERT_WORDS[why].parents}. Call the parents to find out where ${student.firstName} is: ${calls || 'no number on file'}.`;
       exceptions.push({ schoolId, type: ExceptionType.ABSENT_UNKNOWN, date: l.date, studentId, message, dedupeKey: `absent-unknown:${studentId}:${date}` });
       for (const a of admins) {
         if (a.schoolId !== schoolId) continue;
         messages.push({
-          schoolId, userId: a.id, type: 'attendance.urgentAbsence', title: `URGENT: ${full} isn’t at school and the parents don’t know where`,
+          schoolId, userId: a.id, type: 'attendance.urgentAbsence', title: `URGENT: ${full} isn’t at school and ${ALERT_WORDS[why].title}`,
           body: message, data: { studentId, date },
         });
       }
@@ -339,45 +349,43 @@ export class ExcusesService {
 
   /** Every minute: sets off the alert for a question left unanswered too long, and closes alerts for children who turned up. */
   async checkAlerts(now = new Date()) {
+    const waiting = await this.prisma.absenceNotice.findMany({
+      // A day back is enough: this runs every minute.
+      where: { answer: null, alertedAt: null, sentAt: { lte: new Date(now.getTime() - ALERT_AFTER_MINUTES * 60_000), gte: new Date(now.getTime() - DAY_MS) } },
+      select: { studentId: true, date: true },
+    });
+    const here = await atSchool(this.prisma, waiting);
+    const missing = waiting.filter((n) => !here.has(atSchoolKey(n.studentId, n.date)));
     // Locking every due notice in one statement means each alert still goes once.
-    const due = await this.prisma.$queryRaw<{ studentId: string; date: Date }[]>`
-      UPDATE "AbsenceNotice" SET "alertedAt" = (${now}::timestamptz AT TIME ZONE 'UTC')
-      WHERE "answer" IS NULL AND "alertedAt" IS NULL AND "sentAt" <= (${new Date(now.getTime() - ALERT_AFTER_MINUTES * 60_000)}::timestamptz AT TIME ZONE 'UTC')
-      RETURNING "studentId", "date"`;
-    await this.alertFor(due, `didn’t answer within ${ALERT_AFTER_MINUTES} minutes`);
+    const due = missing.length
+      ? await this.prisma.$queryRaw<{ studentId: string; date: Date }[]>`
+          UPDATE "AbsenceNotice" AS n SET "alertedAt" = (${now}::timestamptz AT TIME ZONE 'UTC')
+          FROM (VALUES ${Prisma.join(missing.map((m) => Prisma.sql`(${m.studentId}, ${isoDate(m.date)}::date)`))}) AS v(student, day)
+          WHERE n."studentId" = v.student AND n."date" = v.day AND n."answer" IS NULL AND n."alertedAt" IS NULL
+          RETURNING n."studentId", n."date"`
+      : [];
+    await this.alertFor(due, 'NO_ANSWER');
 
     const open = await this.prisma.attendanceException.findMany({ where: { type: ExceptionType.ABSENT_UNKNOWN, status: ExceptionStatus.OPEN, studentId: { not: null } } });
-    const byDay = new Map<string, string[]>();
-    for (const e of open) {
-      const ids = byDay.get(isoDate(e.date));
-      if (ids) ids.push(e.studentId!);
-      else byDay.set(isoDate(e.date), [e.studentId!]);
-    }
-    const seenOn = new Map<string, Date>();
-    for (const [day, ids] of byDay) {
-      const [present, gate] = await Promise.all([
-        this.prisma.attendanceRecord.findMany({
-          where: { studentId: { in: ids }, date: dbDate(day), status: { in: [AttendanceStatus.PRESENT, AttendanceStatus.LATE] } },
-          select: { studentId: true, updatedAt: true },
-          orderBy: { updatedAt: 'desc' },
-        }),
-        this.prisma.gatePresence.findMany({ where: { studentId: { in: ids }, date: dbDate(day), arrivedAt: { not: null } }, select: { studentId: true, arrivedAt: true } }),
-      ]);
-      for (const p of present) seenOn.set(`${p.studentId}|${day}`, p.updatedAt); // newest first, so the earliest is set last
-      for (const g of gate) seenOn.set(`${g.studentId}|${day}`, g.arrivedAt!);
-    }
+    const seenOn = await atSchool(this.prisma, open.map((e) => ({ studentId: e.studentId!, date: e.date })));
     const turnedUp = open.flatMap((e) => {
-      const seen = seenOn.get(`${e.studentId}|${isoDate(e.date)}`);
+      const seen = seenOn.get(atSchoolKey(e.studentId!, e.date));
       return seen ? [{ e, seen }] : [];
     });
     if (turnedUp.length) {
-      const [schools, students] = await Promise.all([
+      const [schools, students, gate] = await Promise.all([
         this.prisma.school.findMany({ where: { id: { in: [...new Set(turnedUp.map((t) => t.e.schoolId))] } }, select: { id: true, timezone: true } }),
         this.prisma.student.findMany({
           where: { id: { in: [...new Set(turnedUp.map((t) => t.e.studentId!))] } },
           select: { id: true, firstName: true, guardians: { where: { restricted: false }, select: { userId: true } } },
         }),
+        this.prisma.gatePresence.findMany({
+          where: { arrivedAt: { not: null }, OR: turnedUp.map(({ e }) => ({ studentId: e.studentId!, date: e.date })) },
+          select: { studentId: true, date: true },
+        }),
       ]);
+      // The gate has already told these parents their child arrived.
+      const toldByGate = new Set(gate.map((g) => atSchoolKey(g.studentId, g.date)));
       const zone = new Map(schools.map((s) => [s.id, s.timezone]));
       const byId = new Map(students.map((s) => [s.id, s]));
       const closed = turnedUp.map(({ e, seen }) => ({ e, time: localParts(seen, zone.get(e.schoolId)!).time }));
@@ -386,7 +394,7 @@ export class ExcusesService {
         FROM (VALUES ${Prisma.join(closed.map(({ e, time }) => Prisma.sql`(${e.id}, ${`Closed automatically: the student arrived at school at ${time}.`})`))}) AS v(id, note)
         WHERE x.id = v.id`;
       await this.notifications.notify(
-        closed.flatMap(({ e, time }) => {
+        closed.filter(({ e }) => !toldByGate.has(atSchoolKey(e.studentId!, e.date))).flatMap(({ e, time }) => {
           const student = byId.get(e.studentId!);
           return (student?.guardians ?? []).map((g) => ({
             schoolId: e.schoolId, userId: g.userId, type: 'attendance.arrived', title: `${student!.firstName} has arrived at school`,

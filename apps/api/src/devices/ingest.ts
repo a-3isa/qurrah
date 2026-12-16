@@ -10,7 +10,7 @@ import { Public } from '../auth/auth.decorators';
 import { localParts } from '../common/time';
 import { dbDate } from '../common/dates';
 import { hashSecret } from './devices';
-import { confirmsArrival, normaliseMac, rulesFor } from './rules';
+import { confirmsArrival, normaliseMac, rulesFor, SILENCE_MS } from './rules';
 
 class SightingDto {
   @IsString() mac: string;
@@ -76,6 +76,10 @@ export class IngestService {
   /** Stores what a gateway heard and handles gate arrivals straight away. */
   async ingest(gw: Gateway, dto: SightingsDto, now = new Date()) {
     await this.prisma.gateway.update({ where: { id: gw.id }, data: { lastSeenAt: now, firmware: dto.firmware ?? undefined } });
+    // Remember the silence this report ends, so a lesson isn't judged on minutes nobody was listening.
+    if (!gw.lastSeenAt || now.getTime() - gw.lastSeenAt.getTime() > SILENCE_MS) {
+      await this.prisma.gatewaySilence.create({ data: { gatewayId: gw.id, from: gw.lastSeenAt ?? new Date(0), to: now } });
+    }
     if (!gw.schoolId) return { stored: 0, unknown: dto.sightings.length, note: 'Gateway not claimed by a school yet.' };
     const schoolId = gw.schoolId;
     // No subscription, no tracking: don't keep readings for a school that didn't buy straps.

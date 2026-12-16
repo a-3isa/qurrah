@@ -130,6 +130,9 @@ describe('Automatic attendance (e2e)', () => {
 
   it('stores a report in the same number of queries however many straps it heard', async () => {
     const one = (key: string, n: number[]) => queriesDuring(app, () => send(key, n.map((i) => ({ mac: mac(i), rssi: -60, at: at(-5) }))).expect(200));
+    // A reader's first contact also records a silence; this test is about the number of bands.
+    await send('GATE', []).expect(200);
+    await send('R205', []).expect(200);
     // One loud reading each at the gate: not enough to confirm an arrival, so nothing changes.
     expect((await one('GATE', [0])).length).toBe((await one('GATE', [2, 3, 4])).length);
     expect((await one('R205', [0])).length).toBe((await one('R205', [0, 2, 3, 4])).length);

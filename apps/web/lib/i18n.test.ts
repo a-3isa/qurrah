@@ -98,6 +98,7 @@ describe('serverTextAr, sentences with a number or a name in them', () => {
 
   it('says what staff read in their notifications on Today, without guessing anyone’s gender', () => {
     expect(serverTextAr('URGENT: Salma Gamal isn’t at school and the parents don’t know where')).toBe('عاجل: Salma Gamal غير موجود في المدرسة، ولا يعلم أولياء الأمور مكان وجوده');
+    expect(serverTextAr('URGENT: Salma Gamal isn’t at school and the parents haven’t answered')).toBe('عاجل: Salma Gamal غير موجود في المدرسة، ولم يردّ أولياء الأمور بعد');
     expect(serverTextAr('Dina Farouk sent an excuse for Salma Gamal')).toBe('عذر غياب جديد من Dina Farouk عن Salma Gamal');
     expect(serverTextAr('Dina Farouk booked a meeting about Salma Gamal')).toBe('طلب حجز مقابلة من Dina Farouk بخصوص Salma Gamal');
     expect(serverTextAr('Dina Farouk cancelled the meeting on 2026-10-20 at 14:20')).toBe('إلغاء مقابلة يوم 2026-10-20 الساعة 14:20 من Dina Farouk');
