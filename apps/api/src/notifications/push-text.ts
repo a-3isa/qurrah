@@ -27,6 +27,8 @@ export const arabicTitled = (name: string) => HONORIFICS.reduce((n, [re, ar]) =>
 
 /** Keeps a Latin value (a time) in its own left-to-right island inside Arabic text. */
 const ltr = (s: string) => String.fromCharCode(0x2066) + s + String.fromCharCode(0x2069);
+/** Text the school wrote, in either language: isolated, so English keeps its own direction inside Arabic. */
+const written = (s: string) => String.fromCharCode(0x2068) + s + String.fromCharCode(0x2069);
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -70,7 +72,7 @@ export function pushBody(type: string, c: TextContext): string | null {
     case 'attendance.lessonPresent': {
       const [subject, room] = [str(d.subject), str(d.room)];
       if (!subject || !room) return null;
-      return ar ? `${g(`عاد ${name} إلى`, `عادت ${name} إلى`, `عودة ${name} إلى`)} حصة ${subject} ب${room}` : `${name} is back in ${subject}, ${room}`;
+      return ar ? `سُجِّل حضور ${name} في حصة ${subject} ب${room}. يُرجى تجاهل الرسالة السابقة.` : `${name} is in ${subject}, ${room}. Please disregard the earlier message.`;
     }
     case 'excuse.approved':
       return ar ? `قبلت المدرسة عذر ${name}` : `The school accepted ${name}’s excuse`;
@@ -83,7 +85,7 @@ export function pushBody(type: string, c: TextContext): string | null {
     case 'marks.published': {
       const [subject, title] = [str(d.subject), str(d.title)];
       if (!subject || !title) return null;
-      return ar ? `درجة جديدة لـ${name} في ${str(d.subjectAr) || subject}: ${title}` : `New mark for ${name} in ${subject}: ${title}`;
+      return ar ? `درجة جديدة لـ${name} في ${str(d.subjectAr) || subject}: ${written(title)}` : `New mark for ${name} in ${subject}: ${title}`;
     }
     case 'reportCard.published': {
       const term = Number(d.term);
@@ -91,11 +93,11 @@ export function pushBody(type: string, c: TextContext): string | null {
       return ar ? `صدرت شهادة ${name} عن الفصل الدراسي ${term === 1 ? 'الأول' : 'الثاني'}` : `${name}’s report card for term ${term} is ready`;
     }
     case 'announcement.new':
-      return str(d.title) ? (ar ? `جديد من المدرسة: ${str(d.title)}` : `New from the school: ${str(d.title)}`) : null;
+      return str(d.title) ? (ar ? `جديد من المدرسة: ${written(str(d.title)!)}` : `New from the school: ${str(d.title)}`) : null;
     case 'announcement.emergency':
-      return str(d.title) ? (ar ? `عاجل من المدرسة: ${str(d.title)}` : `Urgent from the school: ${str(d.title)}`) : null;
+      return str(d.title) ? (ar ? `عاجل من المدرسة: ${written(str(d.title)!)}` : `Urgent from the school: ${str(d.title)}`) : null;
     case 'poll.new':
-      return str(d.question) ? (ar ? `تودّ المدرسة معرفة رأيكم: ${str(d.question)}` : `The school asks your opinion: ${str(d.question)}`) : null;
+      return str(d.question) ? (ar ? `تودّ المدرسة معرفة رأيكم: ${written(str(d.question)!)}` : `The school asks your opinion: ${str(d.question)}`) : null;
     case 'message.new': {
       const from = str(d.from);
       if (!from) return null;
@@ -116,7 +118,7 @@ export function pushBody(type: string, c: TextContext): string | null {
     case 'trip.consent': {
       const [title, date] = [str(d.title), str(d.date)];
       if (!title || !date) return null;
-      return ar ? `مطلوب موافقتكم: رحلة ${title} يوم ${dayLine(date, 'ar')} لـ${name}` : `Permission needed: ${title} on ${dayLine(date, 'en')} for ${name}`;
+      return ar ? `مطلوب موافقتكم: رحلة ${written(title)} يوم ${dayLine(date, 'ar')} لـ${name}` : `Permission needed: ${title} on ${dayLine(date, 'en')} for ${name}`;
     }
     case 'trip.reminder':
       return ar ? `تذكير: يُرجى الرد على طلب الموافقة على رحلة ${name} قبل الغد` : `Reminder: please answer the permission slip for ${name} by tomorrow`;
@@ -127,16 +129,16 @@ export function pushBody(type: string, c: TextContext): string | null {
       return ar ? `ردّ ${arabicTitled(by)} على طلب الموافقة على رحلة ${name}: ${yes ? 'موافق' : 'غير موافق'}` : `${by} answered the permission slip for ${name}: ${yes ? 'Yes' : 'No'}`;
     }
     case 'trip.changed':
-      return str(d.title) ? (ar ? `طرأ تعديل على رحلة ${str(d.title)}، يُرجى مراجعة التفاصيل` : `The trip ${str(d.title)} has changed. Please check the details`) : null;
+      return str(d.title) ? (ar ? `طرأ تعديل على رحلة ${written(str(d.title)!)}، يُرجى مراجعة التفاصيل` : `The trip ${str(d.title)} has changed. Please check the details`) : null;
     case 'trip.cancelled': {
       const [title, date] = [str(d.title), str(d.date)];
       if (!title || !date) return null;
-      return ar ? `أُلغيت رحلة ${title} المقررة يوم ${dayLine(date, 'ar')}` : `The trip ${title} on ${dayLine(date, 'en')} has been cancelled`;
+      return ar ? `أُلغيت رحلة ${written(title)} المقررة يوم ${dayLine(date, 'ar')}` : `The trip ${title} on ${dayLine(date, 'en')} has been cancelled`;
     }
     case 'event.new': {
       const [title, date] = [str(d.title), str(d.date)];
       if (!title || !date) return null;
-      return ar ? `فعالية مدرسية: ${title} يوم ${dayLine(date, 'ar')}` : `School event: ${title} on ${dayLine(date, 'en')}`;
+      return ar ? `فعالية مدرسية: ${written(title)} يوم ${dayLine(date, 'ar')}` : `School event: ${title} on ${dayLine(date, 'en')}`;
     }
     default:
       return null;
