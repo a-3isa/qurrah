@@ -125,7 +125,7 @@ class _Row extends StatelessWidget {
             ? s.written(n['title'] as String)
             : s.notification(type, name, info, n['title'] as String, child?['gender'] as String?);
     final who = child == null
-        ? s.written(n['body'] as String)
+        ? s.notificationBody(type, n['body'] as String)
         : ltr([child['class']?['name'], '${child['firstName']} ${child['lastName']}'].whereType<String>().join(' · '));
 
     return Semantics(

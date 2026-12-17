@@ -12,6 +12,7 @@ import 'package:parent_app/screens/home.dart';
 import 'package:parent_app/settings.dart';
 import 'package:parent_app/socket.dart';
 import 'package:parent_app/strings.dart';
+import 'package:parent_app/theme.dart';
 import 'package:parent_app/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1609,5 +1610,38 @@ void main() {
       expect(find.text('Wrong email or password.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
+  });
+
+  testWidgets('screen readers can reach the code boxes, and know what they are for', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+      theme: Brand.theme(Brightness.light, arabic: false),
+      home: Scaffold(body: CodeField(controller: TextEditingController(), label: 'Code from the email')),
+    ));
+    final field = tester.getSemantics(find.byType(EditableText));
+    expect(field.flagsCollection.isTextField, isTrue);
+    expect(field.label, contains('Code from the email'));
+    semantics.dispose();
+  });
+
+  testWidgets('a poll from the school reads fully in Arabic in the list', (tester) async {
+    await start(tester, {'lang': 'ar', 'token': 't'}, school(more: {
+      '/notifications': [
+        {'id': 'n9', 'type': 'poll.new', 'title': 'The school asks your opinion: How happy are you with the new bus times?', 'body': 'Open the app to answer.',
+          'readAt': null, 'createdAt': DateTime.now().toUtc().toIso8601String(), 'data': {'pollId': 'p1', 'question': 'How happy are you with the new bus times?'}},
+      ],
+    }));
+    await tester.tap(find.text('الإشعارات'));
+    await tester.pumpAndSettle();
+    expect(find.text('يُرجى فتح التطبيق للإجابة.'), findsOneWidget);
+    expect(find.text('Open the app to answer.'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('the app writes its own lines under school notices, and keeps what the school wrote', () {
+    expect(S.ar.notificationBody('poll.new', 'Open the app to answer.'), 'يُرجى فتح التطبيق للإجابة.');
+    expect(S.en.notificationBody('poll.new', 'Open the app to answer.'), 'Open the app to answer.');
+    expect(S.ar.notificationBody('meeting.cancelled', 'You can choose another time in the app.'), 'يمكنكم اختيار موعد آخر من التطبيق.');
+    expect(S.ar.notificationBody('announcement.new', 'Dear parents'), S.ar.written('Dear parents'));
   });
 }
