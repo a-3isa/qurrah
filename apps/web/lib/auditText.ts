@@ -5,6 +5,7 @@ const words = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCa
 /** A stored code in words: the role's name, the school's word for it, or `SOME_CODE` as "Some code". Anything else as written. */
 function valueText(key: string, value: string, t: Dict): string {
   if (key === 'role' && t.roles[value as keyof typeof t.roles]) return t.roles[value as keyof typeof t.roles];
+  if (key === 'category' && t.beh.cat[value]) return t.beh.cat[value];
   if (t.audit.values[value]) return t.audit.values[value];
   if (/^[A-Z]+(_[A-Z]+)+$/.test(value)) return words(value.toLowerCase().replace(/_/g, ' '));
   return value;
