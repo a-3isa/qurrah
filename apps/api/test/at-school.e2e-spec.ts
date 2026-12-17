@@ -106,6 +106,30 @@ describe('A child who is at school is never reported missing (e2e)', () => {
     expect(await prisma.attendanceException.count({ where: { studentId: ids.Ziad, type: 'ABSENT_UNKNOWN' } })).toBe(0);
   });
 
+  it('counts a day with only some lessons missed as a day with missed lessons, not a day absent', async () => {
+    const period2 = await prisma.period.findFirstOrThrow({ where: { schoolId, number: 2 } });
+    const student = await admin.post('/api/students', { ...(await kid(admin)), code: 'AT9', firstName: 'Part', lastName: 'Day', classId, parent: { relation: 'MOTHER', name: 'Part Mum', email: 'p201219000099@test.eg', phone: '+201219000099', password: 'parent-pass' } }).expect(201);
+    const studentId = student.body.id;
+    const base = { schoolId, classId, date: dbDate(day), studentId, source: 'MANUAL' as const };
+    await prisma.attendanceRecord.create({ data: { ...base, periodId, status: 'ABSENT' } });
+    await prisma.attendanceRecord.create({ data: { ...base, periodId: period2.id, status: 'PRESENT' } });
+    const res = (await admin.get(`/api/students/${studentId}/absences?from=${day}&to=${day}`).expect(200)).body;
+    expect(res.days).toEqual([expect.objectContaining({ date: day, partial: true, absentLessons: 1 })]);
+    expect(res.totals).toEqual({ days: 0, excused: 0, pending: 0, rejected: 0, noExcuse: 0, partDays: 1 });
+  });
+
+  it('counts a child who came through the gate but missed the lesson as a day with missed lessons', async () => {
+    const res = (await admin.get(`/api/students/${ids.Mostafa}/absences?from=${day}&to=${day}`).expect(200)).body;
+    expect(res.days).toEqual([expect.objectContaining({ date: day, partial: true })]);
+    expect(res.totals).toEqual({ days: 0, excused: 0, pending: 0, rejected: 0, noExcuse: 0, partDays: 1 });
+  });
+
+  it('still counts a day with no sign of the child at school as a day absent', async () => {
+    const res = (await admin.get(`/api/students/${ids.Omar}/absences?from=${day}&to=${day}`).expect(200)).body;
+    expect(res.days).toEqual([expect.objectContaining({ date: day, partial: false })]);
+    expect(res.totals).toEqual(expect.objectContaining({ days: 1, partDays: 0 }));
+  });
+
   it('tells the parents once that a child has arrived after the alert', async () => {
     expect((await notice('Nada'))!.alertedAt).not.toBeNull();
     const reader = await prisma.gateway.findUniqueOrThrow({ where: { serial: gw.GATE.serial } });

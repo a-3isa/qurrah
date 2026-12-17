@@ -303,7 +303,7 @@ export const en = {
   absences: {
     title: 'Absences and excuses', aside: 'Last 6 months', none: 'No absences recorded.',
     status: { EXCUSED: 'Excused', PENDING: 'Excuse waiting', NO_EXCUSE: 'No excuse yet', REJECTED: 'Excuse rejected' } as Record<string, string>,
-    totals: (t: { days: number; excused: number; pending: number; rejected: number; noExcuse: number }) => `${t.days === 1 ? '1 day' : `${t.days} days`} absent · ${t.excused} excused · ${t.pending} waiting · ${t.rejected} rejected · ${t.noExcuse} with no excuse`,
+    totals: (t: { days: number; excused: number; pending: number; rejected: number; noExcuse: number; partDays: number }) => `${t.days === 1 ? '1 day' : `${t.days} days`} absent · ${t.excused} excused · ${t.pending} waiting · ${t.rejected} rejected · ${t.noExcuse} with no excuse${t.partDays ? ` · ${t.partDays === 1 ? '1 day' : `${t.partDays} days`} with missed lessons` : ''}`,
     lessonsN: (n: number) => (n === 1 ? '1 lesson' : `${n} lessons`), date: 'Day', lessons: 'Lessons', state: 'State', excuse: 'Excuse',
     upcoming: 'Excuses for coming days', fromParent: (name: string) => `from ${name}`,
   },
@@ -863,7 +863,7 @@ export const ar: Dict = {
   absences: {
     title: 'الغياب والأعذار', aside: 'آخر 6 أشهر', none: 'لا يوجد غياب مسجّل.',
     status: { EXCUSED: 'غياب بعذر', PENDING: 'العذر بانتظار القرار', NO_EXCUSE: 'بلا عذر حتى الآن', REJECTED: 'العذر مرفوض' },
-    totals: (t) => `${t.days === 1 ? 'يوم غياب واحد' : `${t.days} أيام غياب`} · ${t.excused} بعذر · ${t.pending} بانتظار القرار · ${t.rejected} مرفوض · ${t.noExcuse} بلا عذر`,
+    totals: (t) => `${t.days === 1 ? 'يوم غياب واحد' : `${t.days} أيام غياب`} · ${t.excused} بعذر · ${t.pending} بانتظار القرار · ${t.rejected} مرفوض · ${t.noExcuse} بلا عذر${t.partDays ? ` · ${arN(t.partDays, 'يوم واحد به حصص فائتة', 'يومان بهما حصص فائتة', 'أيام بها حصص فائتة', 'يومًا بها حصص فائتة')}` : ''}`,
     lessonsN: (n) => (n === 1 ? 'حصة واحدة' : `${n} حصص`), date: 'اليوم', lessons: 'الحصص', state: 'الحالة', excuse: 'العذر',
     upcoming: 'أعذار للأيام القادمة', fromParent: (name) => `من ${name}`,
   },

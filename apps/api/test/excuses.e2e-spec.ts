@@ -284,7 +284,7 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
       const p = (await admin.get(`/api/students/${ids.Ali}/absences`).expect(200)).body;
       const status = Object.fromEntries(p.days.map((d: any) => [d.date, d.status]));
       expect(status).toEqual({ [today]: 'PENDING', [yesterday]: 'NO_EXCUSE' });
-      expect(p.totals).toEqual({ days: 2, excused: 0, pending: 1, rejected: 0, noExcuse: 1 });
+      expect(p.totals).toEqual({ days: 2, excused: 0, pending: 1, rejected: 0, noExcuse: 1, partDays: 0 });
       expect(p.days[0].lessons).toEqual([expect.objectContaining({ period: 1, status: 'ABSENT' })]);
     });
 

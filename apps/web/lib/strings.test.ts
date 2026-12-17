@@ -73,6 +73,23 @@ describe('the dashboard’s words', () => {
     expect(found).toEqual([]);
   });
 
+  it('adds days with missed lessons to a student’s absence totals, and counts them in Arabic', () => {
+    const totals = { days: 3, excused: 1, pending: 0, rejected: 0, noExcuse: 2 };
+    expect(en.absences.totals({ ...totals, partDays: 0 })).toBe('3 days absent · 1 excused · 0 waiting · 0 rejected · 2 with no excuse');
+    expect(en.absences.totals({ ...totals, partDays: 0 })).not.toContain('missed lessons');
+    expect(ar.absences.totals({ ...totals, partDays: 0 })).not.toContain('حصص فائتة');
+    const endings: [number, string, string][] = [
+      [1, ' · 1 day with missed lessons', ' · يوم واحد به حصص فائتة'],
+      [2, ' · 2 days with missed lessons', ' · يومان بهما حصص فائتة'],
+      [3, ' · 3 days with missed lessons', ' · 3 أيام بها حصص فائتة'],
+      [11, ' · 11 days with missed lessons', ' · 11 يومًا بها حصص فائتة'],
+    ];
+    for (const [n, english, arabic] of endings) {
+      expect(en.absences.totals({ ...totals, partDays: n }).endsWith(english)).toBe(true);
+      expect(ar.absences.totals({ ...totals, partDays: n }).endsWith(arabic)).toBe(true);
+    }
+  });
+
   it('counts in Arabic: none, one, two, a few and many', () => {
     const students = (n: number) => arN(n, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا', 'طالب');
     expect(students(0)).toBe('0 طالب');

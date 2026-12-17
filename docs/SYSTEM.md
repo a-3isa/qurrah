@@ -181,7 +181,7 @@ A parent can excuse an absence from the app, and the system asks for one when a 
   - The first reply from either parent counts. A "Yes" after the alert is noted on it, and the alert stays for staff.
 - **The excuse.** Whole days: a day or a date range, a reason (illness, appointment, family reason, other), a note and an optional photo or PDF (up to 5 MB). It can be sent up to **7 days after** the absence, or up to 30 days ahead for a planned absence, and covers at most 30 days. A parent with limited access can't send one.
 - **The decision.** Student Affairs sees it under **Excuses**, with the attachment, and accepts or rejects it. A rejection needs a reason, which the parent reads. Accepting turns the child's absent lessons on those days into **Excused**, and any absence marked later on those days too. After a rejection the parent can send another within the window.
-- **The student's profile** has an **Absences and excuses** list for the last 6 months: each absent day is **Excused** (green), **Excuse waiting** (grey), **No excuse yet** (amber) or **Excuse rejected** (red), with the parent's reason and the school's note, and the totals.
+- **The student's profile** has an **Absences and excuses** list for the last 6 months: each absent day is **Excused** (green), **Excuse waiting** (grey), **No excuse yet** (amber) or **Excuse rejected** (red), with the parent's reason and the school's note, and the totals. Only a whole day counts as a day absent: a day when the child was marked Present, Late or On a trip in another lesson, or came through the gate, is a **day with missed lessons**. It stays in the list but has its own count in the totals.
 
 ### Messaging (Messaging module)
 
