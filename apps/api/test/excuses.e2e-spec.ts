@@ -65,6 +65,8 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
 
   describe('the question', () => {
     it('asks the parents of a child who didn’t come, once, instead of just telling them', async () => {
+      // The job covers every school, and an earlier suite may have left absent children in another one.
+      await svc().sendAbsenceNotices();
       await mark(ids.Layla, 'ABSENT');
       await mark(ids.Ali, 'ABSENT');
       await mark(ids.Omar, 'ABSENT');
