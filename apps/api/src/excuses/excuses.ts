@@ -10,6 +10,7 @@ import { DATE_RE, dbDate, isoDate } from '../common/dates';
 import { localParts } from '../common/time';
 import { NotificationsService } from '../notifications/notifications';
 import { sniff } from '../students/files';
+import { staffText } from '../common/staff-text';
 import { atSchool, atSchoolKey } from '../attendance/at-school';
 
 /** A parent can send an excuse for an absence up to this many days afterwards. */
@@ -50,9 +51,9 @@ const excuseView = {
 type ExcuseRow = Prisma.ExcuseGetPayload<{ select: typeof excuseView }>;
 /** Why staff are told to find a child: the parent said they don't know, or didn't answer in time. */
 type AlertReason = 'UNKNOWN' | 'NO_ANSWER';
-const ALERT_WORDS: Record<AlertReason, { title: string; parents: string }> = {
-  UNKNOWN: { title: 'the parents don’t know where', parents: 'said they don’t know where the child is' },
-  NO_ANSWER: { title: 'the parents haven’t answered', parents: `didn’t answer within ${ALERT_AFTER_MINUTES} minutes` },
+const PARENTS_WHY: Record<AlertReason, string> = {
+  UNKNOWN: 'said they don’t know where the child is',
+  NO_ANSWER: `didn’t answer within ${ALERT_AFTER_MINUTES} minutes`,
 };
 
 const present = ({ fileMime, fileSize, ...e }: ExcuseRow) => ({ ...e, hasFile: !!fileMime, fileMime, fileSize });
@@ -333,12 +334,12 @@ export class ExcusesService {
       const { schoolId, id: studentId } = student;
       const calls = student.guardians.map((g) => `${g.user.name}${g.user.phone ? ` ${g.user.phone}` : ''}`).join(', ');
       const full = `${student.firstName} ${student.lastName}`;
-      const message = `${full}${student.class ? ` (${student.class.name})` : ''} didn’t come to school and the parents ${ALERT_WORDS[why].parents}. Call the parents to find out where ${student.firstName} is: ${calls || 'no number on file'}.`;
+      const message = `${full}${student.class ? ` (${student.class.name})` : ''} didn’t come to school and the parents ${PARENTS_WHY[why]}. Call the parents to find out where ${student.firstName} is: ${calls || 'no number on file'}.`;
       exceptions.push({ schoolId, type: ExceptionType.ABSENT_UNKNOWN, date: l.date, studentId, message, dedupeKey: `absent-unknown:${studentId}:${date}` });
       for (const a of admins) {
         if (a.schoolId !== schoolId) continue;
         messages.push({
-          schoolId, userId: a.id, type: 'attendance.urgentAbsence', title: `URGENT: ${full} isn’t at school and ${ALERT_WORDS[why].title}`,
+          schoolId, userId: a.id, type: 'attendance.urgentAbsence', title: staffText.urgentTitle(full, why),
           body: message, data: { studentId, date },
         });
       }

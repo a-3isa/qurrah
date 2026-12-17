@@ -55,7 +55,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final c = context.c;
-    final rows = [('✓', c.pFg, s.c1(_gender)), ('✓', c.pFg, s.c2), ('×', c.aFg, s.c3), ('–', c.ink2, s.c4)];
+    final rows = [('✓', c.pFg, s.c1(_gender)), ('✓', c.pFg, s.c2(_gender)), ('×', c.aFg, s.c3), ('–', c.ink2, s.c4)];
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(

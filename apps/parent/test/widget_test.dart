@@ -600,10 +600,37 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    test('the classroom line on the consent screen speaks of the child as the school recorded them', () {
+      expect(S.en.c2('FEMALE'), 'Which classroom she is in during school hours');
+      expect(S.en.c2('MALE'), 'Which classroom he is in during school hours');
+      expect(S.en.c2(), 'Which classroom your child is in during school hours');
+      expect(S.ar.c2('FEMALE'), 'الفصل الذي توجد فيه الطالبة خلال اليوم الدراسي');
+      expect(S.ar.c2('MALE'), 'الفصل الذي يوجد فيه الطالب خلال اليوم الدراسي');
+      expect(S.ar.c2(), 'الفصل الذي يوجد فيه الطالب خلال اليوم الدراسي');
+    });
+
+    test('a child marked present after all is said to be in class, and the earlier message withdrawn', () {
+      const data = {'subject': 'Math', 'room': 'Room 204'};
+      for (final gender in ['FEMALE', 'MALE', null]) {
+        expect(S.en.notification('attendance.lessonPresent', 'Salma', data, 'x', gender), 'Salma is in Math, Room 204. Please disregard the earlier message.');
+        expect(S.ar.notification('attendance.lessonPresent', 'Salma', data, 'x', gender), 'سُجِّل حضور Salma في حصة Math بRoom 204. يُرجى تجاهل الرسالة السابقة.');
+      }
+    });
+
+    test('the school’s own words keep their direction inside an Arabic sentence', () {
+      const title = 'How happy are you?';
+      const data = {'title': title, 'question': title, 'subject': 'Math', 'date': '2030-03-05'};
+      for (final type in ['announcement.new', 'announcement.emergency', 'poll.new', 'marks.published', 'trip.consent', 'trip.changed', 'trip.cancelled', 'event.new']) {
+        expect(S.ar.notification(type, 'سلمى', data, 'x'), contains('\u2068$title\u2069'), reason: type);
+        expect(S.en.notification(type, 'Salma', data, 'x'), isNot(contains('\u2068')), reason: type);
+      }
+      expect(S.ar.notification('poll.new', '', data, 'x'), 'تودّ المدرسة معرفة رأيكم: \u2068$title\u2069');
+    });
+
     test('notifications read well in Arabic, including the school-wide ones', () {
-      expect(S.ar.notification('announcement.new', '', {'title': 'يوم رياضي'}, 'x'), 'جديد من المدرسة: يوم رياضي');
-      expect(S.ar.notification('announcement.emergency', '', {'title': 'إغلاق مبكر'}, 'x'), 'عاجل من المدرسة: إغلاق مبكر');
-      expect(S.ar.notification('poll.new', '', {'question': 'ما الغداء؟'}, 'x'), 'تودّ المدرسة معرفة رأيكم: ما الغداء؟');
+      expect(S.ar.notification('announcement.new', '', {'title': 'يوم رياضي'}, 'x'), 'جديد من المدرسة: \u2068يوم رياضي\u2069');
+      expect(S.ar.notification('announcement.emergency', '', {'title': 'إغلاق مبكر'}, 'x'), 'عاجل من المدرسة: \u2068إغلاق مبكر\u2069');
+      expect(S.ar.notification('poll.new', '', {'question': 'ما الغداء؟'}, 'x'), 'تودّ المدرسة معرفة رأيكم: \u2068ما الغداء؟\u2069');
       expect(S.ar.notification('message.new', 'Layla', {'from': 'مس Hana'}, 'x', 'FEMALE'), 'رسالة جديدة من مس Hana بشأن Layla');
       expect(S.en.notification('message.new', 'Salma', {'from': 'Ms. Hana Nabil'}, 'x'), 'New message from Ms. Hana Nabil about Salma');
       expect(S.en.notification('meeting.cancelled', '', {'teacher': 'Ms. Hana Nabil', 'date': '2026-10-04', 'time': '14:00'}, 'x'),
@@ -953,12 +980,12 @@ void main() {
     test('notifications about marks and report cards read well in both languages', () {
       final mark = {'subject': 'Math', 'title': 'Unit 1 quiz'};
       expect(S.en.notification('marks.published', 'Salma', mark, 'x'), 'New mark for Salma in Math: Unit 1 quiz');
-      expect(S.ar.notification('marks.published', 'سلمى', {'subject': 'الرياضيات', 'title': 'اختبار الوحدة'}, 'x'), 'درجة جديدة لـسلمى في الرياضيات: اختبار الوحدة');
+      expect(S.ar.notification('marks.published', 'سلمى', {'subject': 'الرياضيات', 'title': 'اختبار الوحدة'}, 'x'), 'درجة جديدة لـسلمى في الرياضيات: \u2068اختبار الوحدة\u2069');
       expect(S.en.notification('reportCard.published', 'Salma', {'term': 2}, 'x'), 'Salma’s report card for term 2 is ready');
       expect(S.ar.notification('reportCard.published', 'سلمى', {'term': 1}, 'x'), 'صدرت شهادة سلمى عن الفصل الدراسي الأول');
       expect(S.ar.notification('reportCard.published', 'سلمى', {'term': 2}, 'x'), 'صدرت شهادة سلمى عن الفصل الدراسي الثاني');
-      expect(S.ar.notification('marks.published', 'سلمى', {'subject': 'Math', 'subjectAr': 'الرياضيات', 'title': 'اختبار'}, 'x'), 'درجة جديدة لـسلمى في الرياضيات: اختبار');
-      expect(S.ar.notification('marks.published', 'سلمى', {'subject': 'Math', 'subjectAr': null, 'title': 'اختبار'}, 'x'), 'درجة جديدة لـسلمى في Math: اختبار'); // no Arabic name yet
+      expect(S.ar.notification('marks.published', 'سلمى', {'subject': 'Math', 'subjectAr': 'الرياضيات', 'title': 'اختبار'}, 'x'), 'درجة جديدة لـسلمى في الرياضيات: \u2068اختبار\u2069');
+      expect(S.ar.notification('marks.published', 'سلمى', {'subject': 'Math', 'subjectAr': null, 'title': 'اختبار'}, 'x'), 'درجة جديدة لـسلمى في Math: \u2068اختبار\u2069'); // no Arabic name yet
       expect(S.en.notification('marks.published', 'Salma', {}, 'English title'), 'English title'); // no subject: the server’s words
     });
 
@@ -1249,15 +1276,15 @@ void main() {
       expect(S.ar.notification('activity.promoted', 'سلمى', promoted, 'x'), 'يسعدنا إبلاغكم بأنه أصبح لـسلمى مكان في نادي الشطرنج');
       final trip = {'title': 'Pyramids', 'date': '2030-03-05'};
       expect(S.en.notification('trip.consent', 'Salma', trip, 'x'), 'Permission needed: Pyramids on Tuesday 5 March for Salma');
-      expect(S.ar.notification('trip.consent', 'سلمى', trip, 'x'), 'مطلوب موافقتكم: رحلة Pyramids يوم الثلاثاء 5 مارس لـسلمى');
+      expect(S.ar.notification('trip.consent', 'سلمى', trip, 'x'), 'مطلوب موافقتكم: رحلة \u2068Pyramids\u2069 يوم الثلاثاء 5 مارس لـسلمى');
       expect(S.en.notification('trip.reminder', 'Salma', {}, 'x'), 'Reminder: please answer the permission slip for Salma by tomorrow');
       expect(S.ar.notification('trip.reminder', 'سلمى', {}, 'x'), 'تذكير: يُرجى الرد على طلب الموافقة على رحلة سلمى قبل الغد');
       expect(S.en.notification('trip.answered', 'Salma', {'by': 'Dina', 'decision': 'GIVEN'}, 'x'), 'Dina answered the permission slip for Salma: Yes');
       expect(S.ar.notification('trip.answered', 'سلمى', {'by': 'Dina', 'decision': 'DECLINED'}, 'x'), 'ردّ Dina على طلب الموافقة على رحلة سلمى: غير موافق');
       expect(S.en.notification('trip.changed', 'Salma', trip, 'x'), 'The trip Pyramids has changed. Please check the details');
-      expect(S.ar.notification('trip.cancelled', 'سلمى', trip, 'x'), 'أُلغيت رحلة Pyramids المقررة يوم الثلاثاء 5 مارس');
+      expect(S.ar.notification('trip.cancelled', 'سلمى', trip, 'x'), 'أُلغيت رحلة \u2068Pyramids\u2069 المقررة يوم الثلاثاء 5 مارس');
       expect(S.en.notification('event.new', '', {'title': 'Sports day', 'date': '2030-03-10'}, 'x'), 'School event: Sports day on Sunday 10 March');
-      expect(S.ar.notification('event.new', '', {'title': 'اليوم الرياضي', 'date': '2030-03-10'}, 'x'), 'فعالية مدرسية: اليوم الرياضي يوم الأحد 10 مارس');
+      expect(S.ar.notification('event.new', '', {'title': 'اليوم الرياضي', 'date': '2030-03-10'}, 'x'), 'فعالية مدرسية: \u2068اليوم الرياضي\u2069 يوم الأحد 10 مارس');
       expect(S.en.notification('trip.answered', 'Salma', {}, 'English title'), 'English title'); // no decision: the server’s words
       expect(S.schoolNotificationTypes, contains('event.new'));
     });

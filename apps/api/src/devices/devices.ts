@@ -26,7 +26,7 @@ export class ClaimGatewayDto {
   @IsString() claimCode: string;
   @IsString() @MinLength(1) name: string;
   @IsEnum(GatewayKind) kind: GatewayKind;
-  @ValidateIf((o) => o.kind === GatewayKind.ROOM) @IsString() roomId?: string;
+  @ValidateIf((o) => o.kind === GatewayKind.ROOM) @IsString({ message: 'Please choose the room this reader is in.' }) roomId?: string;
 }
 
 export class UpdateGatewayDto {
@@ -66,7 +66,7 @@ export class DevicesService {
     const code = claimCode();
     const gw = await this.prisma.gateway
       .create({ data: { serial, claimCode: code, secretHash: hashSecret(secret) } })
-      .catch((e) => mapPrismaError(e, `Gateway ${serial} is already registered.`));
+      .catch((e) => mapPrismaError(e, `Smart band reader ${serial} is already registered.`));
     await this.audit.log(user, 'gateway.register', 'gateway', gw.id, { serial }, null);
     // The secret is shown once, to be written into the device's firmware settings.
     return { id: gw.id, serial, claimCode: code, secret };
@@ -76,14 +76,14 @@ export class DevicesService {
   async newSecret(user: AuthUser, id: string) {
     const secret = randomBytes(24).toString('base64url');
     const gw = await this.prisma.gateway.update({ where: { id }, data: { secretHash: hashSecret(secret) } }).catch(() => {
-      throw new NotFoundException('Gateway not found.');
+      throw new NotFoundException('Smart band reader not found.');
     });
     await this.audit.log(user, 'gateway.secret', 'gateway', gw.id, { serial: gw.serial }, null);
     return { id: gw.id, serial: gw.serial, claimCode: gw.claimCode, secret };
   }
 
   private async checkRoom(schoolId: string, kind: GatewayKind | undefined, roomId: string | undefined) {
-    if (kind === GatewayKind.ROOM && !roomId) throw new BadRequestException('A room gateway needs a room.');
+    if (kind === GatewayKind.ROOM && !roomId) throw new BadRequestException('Please choose the room this reader is in.');
     if (roomId && !(await this.prisma.room.findFirst({ where: { id: roomId, schoolId } }))) {
       throw new BadRequestException('Room not found in this school.');
     }
@@ -91,8 +91,8 @@ export class DevicesService {
 
   async claim(user: AuthUser, schoolId: string, dto: ClaimGatewayDto) {
     const gw = await this.prisma.gateway.findUnique({ where: { claimCode: dto.claimCode.trim().toUpperCase() } });
-    if (!gw) throw new NotFoundException('No gateway has this claim code. Check the label on the device.');
-    if (gw.schoolId && gw.schoolId !== schoolId) throw new BadRequestException('This gateway belongs to another school.');
+    if (!gw) throw new NotFoundException('No smart band reader has this activation code. Please check the label on the device.');
+    if (gw.schoolId && gw.schoolId !== schoolId) throw new BadRequestException('This smart band reader belongs to another school.');
     await this.checkRoom(schoolId, dto.kind, dto.roomId);
     const updated = await this.prisma.gateway.update({
       where: { id: gw.id },
@@ -105,7 +105,7 @@ export class DevicesService {
 
   async updateGateway(user: AuthUser, schoolId: string, id: string, dto: UpdateGatewayDto) {
     const gw = await this.prisma.gateway.findFirst({ where: { id, schoolId } });
-    if (!gw) throw new NotFoundException('Gateway not found.');
+    if (!gw) throw new NotFoundException('Smart band reader not found.');
     const kind = dto.kind ?? gw.kind ?? undefined;
     const roomId = dto.roomId ?? gw.roomId ?? undefined;
     await this.checkRoom(schoolId, kind, roomId);
@@ -120,7 +120,7 @@ export class DevicesService {
 
   async release(user: AuthUser, schoolId: string, id: string) {
     const { count } = await this.prisma.gateway.updateMany({ where: { id, schoolId }, data: { schoolId: null, roomId: null, name: null, kind: null } });
-    if (!count) throw new NotFoundException('Gateway not found.');
+    if (!count) throw new NotFoundException('Smart band reader not found.');
     await this.audit.log(user, 'gateway.release', 'gateway', id);
     return { ok: true };
   }
@@ -145,21 +145,21 @@ export class DevicesService {
 
   async addStrap(user: AuthUser, schoolId: string, dto: StrapDto) {
     const mac = normaliseMac(dto.mac);
-    if (!mac) throw new BadRequestException('That isn’t a valid strap address (12 hex digits, like DC:0D:30:AA:4A:11).');
+    if (!mac) throw new BadRequestException('That isn’t a valid smart band address (12 hex digits, like DC:0D:30:AA:4A:11).');
     await this.checkStudent(schoolId, dto.studentId);
     const strap = await this.prisma.strap
       .create({ data: { schoolId, mac, studentId: dto.studentId } })
-      .catch((e) => mapPrismaError(e, 'This strap is already registered, or the student already has a strap.'));
+      .catch((e) => mapPrismaError(e, 'This smart band is already registered, or the student already has one.'));
     await this.audit.log(user, 'strap.add', 'strap', strap.id, { mac, studentId: dto.studentId ?? null });
     return strap;
   }
 
   async assignStrap(user: AuthUser, schoolId: string, id: string, studentId: string | null) {
-    if (!(await this.prisma.strap.findFirst({ where: { id, schoolId } }))) throw new NotFoundException('Strap not found.');
+    if (!(await this.prisma.strap.findFirst({ where: { id, schoolId } }))) throw new NotFoundException('Smart band not found.');
     await this.checkStudent(schoolId, studentId);
     const strap = await this.prisma.strap
       .update({ where: { id }, data: { studentId } })
-      .catch((e) => mapPrismaError(e, 'This student already has a strap. Unassign it first.'));
+      .catch((e) => mapPrismaError(e, 'This student already has a smart band. Please unassign it first.'));
     await this.audit.log(user, studentId ? 'strap.assign' : 'strap.unassign', 'strap', id, { studentId });
     return strap;
   }

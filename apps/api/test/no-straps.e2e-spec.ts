@@ -154,7 +154,7 @@ describe('School without straps or live location (e2e)', () => {
       }).expect(200);
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(res.body as ArrayBuffer);
-      expect((wb.worksheets[0].getRow(1).values as string[]).filter(Boolean)).not.toContain('Strap');
+      expect((wb.worksheets[0].getRow(1).values as string[]).filter(Boolean)).not.toContain('Smart band');
     });
 
     it('refuses a strap in a row, and imports the same row without one', async () => {

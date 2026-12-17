@@ -83,7 +83,8 @@ describe('Automatic attendance (e2e)', () => {
     }
     await owner.post('/api/owner/gateways', { serial: 'NVTEST-GATE' }).expect(409);
     await admin.post('/api/devices/gateways/claim', { claimCode: gw.GATE.claimCode, name: 'Gate A', kind: 'GATE' }).expect(201);
-    await admin.post('/api/devices/gateways/claim', { claimCode: gw.R204.claimCode, name: 'Room 204', kind: 'ROOM' }).expect(400); // needs a room
+    const noRoom = await admin.post('/api/devices/gateways/claim', { claimCode: gw.R204.claimCode, name: 'Room 204', kind: 'ROOM' }).expect(400); // needs a room
+    expect(JSON.stringify(noRoom.body.message)).toContain('Please choose the room this reader is in.');
     await admin.post('/api/devices/gateways/claim', { claimCode: gw.R204.claimCode, name: 'Room 204', kind: 'ROOM', roomId: ids.room204 }).expect(201);
     await admin.post('/api/devices/gateways/claim', { claimCode: gw.R205.claimCode, name: 'Room 205', kind: 'ROOM', roomId: ids.room205 }).expect(201);
     await admin.post('/api/devices/gateways/claim', { claimCode: 'GW-NOPE-NOPE', name: 'X', kind: 'GATE' }).expect(404);
@@ -179,7 +180,7 @@ describe('Automatic attendance (e2e)', () => {
     const res = await admin.get(`/api/attendance/exceptions?date=${local.date}`).expect(200);
     const byType = (t: string) => res.body.filter((e: any) => e.type === t);
     expect(byType('NOT_IN_CLASS').map((e: any) => e.student.firstName).sort()).toEqual(['Ali', 'Salma']);
-    expect(byType('GATEWAY_OFFLINE')[0].message).toBe('Lab 1 has no gateway. Mark 4-C Math (period 1) manually.');
+    expect(byType('GATEWAY_OFFLINE')[0].message).toBe('Lab 1 has no smart band reader. Please mark Math with 4-C (period 1) by hand.');
     expect(res.body).toHaveLength(3);
   });
 

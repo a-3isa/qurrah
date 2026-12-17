@@ -105,7 +105,11 @@ class S {
             '$wears $child سوارًا ذكيًا في المدرسة، ترصده أجهزة عند البوابة وفي كل فصل، لتطمئنوا على الوصول وتعرفوا الحصة الحالية.');
   }
   String c1([String? gender]) => _('When ${switch (gender) { 'FEMALE' => 'she enters', 'MALE' => 'he enters', _ => 'your child enters' }} and leaves through the school gate', 'وقت الدخول والخروج من بوابة المدرسة');
-  String get c2 => _('Which classroom your child is in during school hours', 'الفصل الذي يوجد فيه الطالب خلال اليوم الدراسي');
+  String c2([String? gender]) => switch (gender) {
+        'FEMALE' => _('Which classroom she is in during school hours', 'الفصل الذي توجد فيه الطالبة خلال اليوم الدراسي'),
+        'MALE' => _('Which classroom he is in during school hours', 'الفصل الذي يوجد فيه الطالب خلال اليوم الدراسي'),
+        _ => _('Which classroom your child is in during school hours', 'الفصل الذي يوجد فيه الطالب خلال اليوم الدراسي'),
+      };
   String get c3 => _('Nothing outside school. No microphone, no camera, no GPS.', 'لا شيء خارج المدرسة. لا ميكروفون ولا كاميرا ولا GPS.');
   String get c4 => _('Detailed location data is deleted after one week; attendance records are kept.', 'تُحذف بيانات المكان التفصيلية بعد أسبوع، ويُحتفظ بسجل الحضور.');
   String get agree => _('I agree', 'أوافق');
@@ -177,12 +181,12 @@ class S {
       'attendance.absent' => _('$name is absent today', g('$name غائب اليوم', '$name غائبة اليوم', 'سُجِّل غياب $name اليوم')),
       'attendance.left' => _('$name left school early', g('غادر $name المدرسة مبكرًا', 'غادرت $name المدرسة مبكرًا', 'انصراف $name من المدرسة مبكرًا')),
       'attendance.lessonAbsent' when where != null => _('$name missed $where. Student Affairs is following up.', '${g('غاب $name عن', 'غابت $name عن', 'غياب $name عن')} حصة $where. وتتابع شؤون الطلبة الأمر.'),
-      'attendance.lessonPresent' when subject != null && room != null => _('$name is back in $subject, $room', '${g('عاد $name إلى', 'عادت $name إلى', 'عودة $name إلى')} حصة $subject ب$room'),
-      'announcement.new' => _('New from the school: ${data['title']}', 'جديد من المدرسة: ${data['title']}'),
-      'announcement.emergency' => _('Urgent from the school: ${data['title']}', 'عاجل من المدرسة: ${data['title']}'),
-      'poll.new' => _('The school asks your opinion: ${data['question']}', 'تودّ المدرسة معرفة رأيكم: ${data['question']}'),
+      'attendance.lessonPresent' when subject != null && room != null => _('$name is in $subject, $room. Please disregard the earlier message.', 'سُجِّل حضور $name في حصة $subject ب$room. يُرجى تجاهل الرسالة السابقة.'),
+      'announcement.new' => _('New from the school: ${data['title']}', 'جديد من المدرسة: ${written('${data['title']}')}'),
+      'announcement.emergency' => _('Urgent from the school: ${data['title']}', 'عاجل من المدرسة: ${written('${data['title']}')}'),
+      'poll.new' => _('The school asks your opinion: ${data['question']}', 'تودّ المدرسة معرفة رأيكم: ${written('${data['question']}')}'),
       'message.new' => _('New message from ${data['from']} about $name', 'رسالة جديدة من ${data['from']} بشأن $name'),
-      'marks.published' when data['subject'] != null && data['title'] != null => _('New mark for $name in ${data['subject']}: ${data['title']}', 'درجة جديدة لـ$name في ${(data['subjectAr'] as String?)?.isNotEmpty == true ? data['subjectAr'] : data['subject']}: ${data['title']}'),
+      'marks.published' when data['subject'] != null && data['title'] != null => _('New mark for $name in ${data['subject']}: ${data['title']}', 'درجة جديدة لـ$name في ${(data['subjectAr'] as String?)?.isNotEmpty == true ? data['subjectAr'] : data['subject']}: ${written('${data['title']}')}'),
       'reportCard.published' when data['term'] == 1 || data['term'] == 2 => _('$name’s report card for term ${data['term']} is ready', 'صدرت شهادة $name عن الفصل الدراسي ${data['term'] == 1 ? 'الأول' : 'الثاني'}'),
       'behaviour.note' => switch (data['kind']) {
           'PRAISE' => _('Well done! A note of praise for $name', 'أحسنتم! ثناء من المدرسة على $name'),
@@ -190,14 +194,14 @@ class S {
           _ => _('A note from school about $name', 'ملاحظة من المدرسة بشأن $name'),
         },
       'activity.promoted' when data['name'] != null => _('Good news: $name now has a place in ${data['name']}', 'يسعدنا إبلاغكم بأنه أصبح لـ$name مكان في ${(data['nameAr'] as String?)?.isNotEmpty == true ? data['nameAr'] : data['name']}'),
-      'trip.consent' when data['title'] != null && data['date'] != null => _('Permission needed: ${data['title']} on ${dayLine(data['date'] as String)} for $name', 'مطلوب موافقتكم: رحلة ${data['title']} يوم ${dayLine(data['date'] as String)} لـ$name'),
+      'trip.consent' when data['title'] != null && data['date'] != null => _('Permission needed: ${data['title']} on ${dayLine(data['date'] as String)} for $name', 'مطلوب موافقتكم: رحلة ${written('${data['title']}')} يوم ${dayLine(data['date'] as String)} لـ$name'),
       'trip.reminder' => _('Reminder: please answer the permission slip for $name by tomorrow', 'تذكير: يُرجى الرد على طلب الموافقة على رحلة $name قبل الغد'),
       'trip.answered' when data['by'] != null && (data['decision'] == 'GIVEN' || data['decision'] == 'DECLINED') => _(
           '${data['by']} answered the permission slip for $name: ${data['decision'] == 'GIVEN' ? 'Yes' : 'No'}',
           'ردّ ${data['by']} على طلب الموافقة على رحلة $name: ${data['decision'] == 'GIVEN' ? 'موافق' : 'غير موافق'}'),
-      'trip.changed' when data['title'] != null => _('The trip ${data['title']} has changed. Please check the details', 'طرأ تعديل على رحلة ${data['title']}، يُرجى مراجعة التفاصيل'),
-      'trip.cancelled' when data['title'] != null && data['date'] != null => _('The trip ${data['title']} on ${dayLine(data['date'] as String)} has been cancelled', 'أُلغيت رحلة ${data['title']} المقررة يوم ${dayLine(data['date'] as String)}'),
-      'event.new' when data['title'] != null && data['date'] != null => _('School event: ${data['title']} on ${dayLine(data['date'] as String)}', 'فعالية مدرسية: ${data['title']} يوم ${dayLine(data['date'] as String)}'),
+      'trip.changed' when data['title'] != null => _('The trip ${data['title']} has changed. Please check the details', 'طرأ تعديل على رحلة ${written('${data['title']}')}، يُرجى مراجعة التفاصيل'),
+      'trip.cancelled' when data['title'] != null && data['date'] != null => _('The trip ${data['title']} on ${dayLine(data['date'] as String)} has been cancelled', 'أُلغيت رحلة ${written('${data['title']}')} المقررة يوم ${dayLine(data['date'] as String)}'),
+      'event.new' when data['title'] != null && data['date'] != null => _('School event: ${data['title']} on ${dayLine(data['date'] as String)}', 'فعالية مدرسية: ${written('${data['title']}')} يوم ${dayLine(data['date'] as String)}'),
       'meeting.cancelled' when data['teacher'] != null && data['date'] != null && data['time'] != null => _(
           'Your meeting with ${data['teacher']} on ${dayLine(data['date'] as String)} at ${data['time']} was cancelled',
           'أُلغي موعد مقابلتكم مع ${data['teacher']} يوم ${dayLine(data['date'] as String)} الساعة ${_ltr(data['time'] as String)}'),
