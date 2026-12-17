@@ -179,7 +179,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
       <main className="main">
         {urgent.length > 0 && (
-          <Link href="/attendance/exceptions" className="note error urgent" role="alert">
+          <Link href="/attendance/exceptions" className="note error urgent no-print" role="alert">
             <span className="note-body"><b>{t.urgent.title(urgent.length)}</b><span>{t.urgent.body} {urgent.map((e) => e.student && `${e.student.firstName} ${e.student.lastName}`).filter(Boolean).join(' · ')}</span></span>
             <span style={{ marginInlineStart: 'auto', fontWeight: 600, whiteSpace: 'nowrap' }}>{t.urgent.open} →</span>
           </Link>
