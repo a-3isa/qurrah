@@ -210,6 +210,14 @@ class S {
   }
 
   /// Notifications that are about the school, not about one child, so they read the same without a child.
+  /// The line under a notice from the school in the list. The app's own lines are
+  /// in the parent's language; what the school wrote (an announcement) stays as written.
+  String notificationBody(String type, String body) => switch (type) {
+        'poll.new' => _('Open the app to answer.', 'يُرجى فتح التطبيق للإجابة.'),
+        'meeting.cancelled' => _('You can choose another time in the app.', 'يمكنكم اختيار موعد آخر من التطبيق.'),
+        _ => written(body),
+      };
+
   static const schoolNotificationTypes = {'announcement.new', 'announcement.emergency', 'poll.new', 'meeting.cancelled', 'event.new'};
 
   // messaging

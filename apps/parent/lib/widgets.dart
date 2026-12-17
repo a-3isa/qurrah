@@ -267,8 +267,10 @@ class _CodeFieldState extends State<CodeField> {
             ],
           ]),
           Positioned.fill(
+            // Hidden from sight, not from screen readers: this field is what they type into.
             child: Opacity(
               opacity: 0,
+              alwaysIncludeSemantics: true,
               child: TextField(
                 controller: widget.controller,
                 focusNode: _focus,
@@ -278,7 +280,7 @@ class _CodeFieldState extends State<CodeField> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
                 showCursor: false,
                 enableInteractiveSelection: false,
-                decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
+                decoration: InputDecoration(labelText: widget.label, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
               ),
             ),
           ),
