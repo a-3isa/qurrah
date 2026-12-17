@@ -120,6 +120,8 @@ export function TripDetail({ trip, onBack, onEdit, onChanged }: { trip: any; onB
   const act = useAction();
   const isAdmin = me.role === 'SCHOOL_ADMIN';
   const isLeader = trip.leader?.id === me.id;
+  // The API gives the parents' answers only to Student Affairs and teachers; others see the trip and its counts.
+  const canSeeAnswers = isAdmin || me.role === 'TEACHER';
   const [counting, setCounting] = useState(false);
   const date = String(trip.date).slice(0, 10);
   const today = date === todayCairo();
@@ -162,7 +164,7 @@ export function TripDetail({ trip, onBack, onEdit, onChanged }: { trip: any; onB
       {live && today && (isAdmin || isLeader) && (
         <div className="row"><button type="button" className={`btn${counting ? '' : ' primary'}`} onClick={() => setCounting(!counting)}>{counting ? t.act.consentsTab : t.act.headcountToday}</button></div>
       )}
-      {counting ? <Headcount trip={trip} /> : trip.status !== 'DRAFT' ? <Consents trip={trip} canEdit={isAdmin} onChanged={() => void onChanged()} /> : <Empty>{t.act.noTripsSub}</Empty>}
+      {counting ? <Headcount trip={trip} /> : trip.status === 'DRAFT' ? <Empty>{t.act.noTripsSub}</Empty> : canSeeAnswers ? <Consents trip={trip} canEdit={isAdmin} onChanged={() => void onChanged()} /> : null}
     </>
   );
 }

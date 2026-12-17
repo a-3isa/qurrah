@@ -31,7 +31,36 @@ export class AuditController {
     const ids = [...new Set(rows.map((r) => r.actorId).filter((id): id is string => !!id))];
     const users = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, honorific: true, role: true } });
     const byId = new Map(users.map(({ id, ...u }) => [id, u]));
-    return rows.map((r) => ({ ...r, actor: (r.actorId && byId.get(r.actorId)) || null }));
+    const about = await this.about(schoolId, rows);
+    return rows.map((r) => ({ ...r, actor: (r.actorId && byId.get(r.actorId)) || null, about: about(r) }));
+  }
+
+  /**
+   * What a row is about, in the school's words: the class (and period) of a marking, or of a class marked
+   * away, which are stored only as ids. One query each for the whole list; null where there is nothing to
+   * say, or the class or period no longer exists.
+   */
+  private async about(schoolId: string, rows: { action: string; entityId: string | null; data: Prisma.JsonValue }[]) {
+    const ofMark = (r: { entityId: string | null }) => (r.entityId ?? '').split(':');
+    const classOfAway = (r: { data: Prisma.JsonValue }) => (r.data && typeof r.data === 'object' && !Array.isArray(r.data) && typeof r.data.classId === 'string' ? r.data.classId : null);
+    const marks = rows.filter((r) => r.action === 'attendance.mark');
+    const aways = rows.filter((r) => r.action === 'attendance.away');
+    const classIds = [...new Set([...marks.map((r) => ofMark(r)[0]), ...aways.map(classOfAway)].filter((id): id is string => !!id))];
+    const periodIds = [...new Set(marks.map((r) => ofMark(r)[1]).filter(Boolean))];
+    const [classes, periods] = await Promise.all([
+      classIds.length ? this.prisma.class.findMany({ where: { schoolId, id: { in: classIds } }, select: { id: true, name: true } }) : [],
+      periodIds.length ? this.prisma.period.findMany({ where: { schoolId, id: { in: periodIds } }, select: { id: true, number: true } }) : [],
+    ]);
+    const className = new Map(classes.map((c) => [c.id, c.name]));
+    const periodNumber = new Map(periods.map((p) => [p.id, p.number]));
+    return (r: { action: string; entityId: string | null; data: Prisma.JsonValue }): string | null => {
+      if (r.action === 'attendance.away') return className.get(classOfAway(r) ?? '') ?? null;
+      if (r.action !== 'attendance.mark') return null;
+      const [classId, periodId] = ofMark(r);
+      const name = className.get(classId);
+      const number = periodNumber.get(periodId);
+      return name ? (number != null ? `${name} · period ${number}` : name) : null;
+    };
   }
 }
 

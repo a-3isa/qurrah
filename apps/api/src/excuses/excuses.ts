@@ -277,6 +277,16 @@ export class ExcusesService {
     const timetable = await this.prisma.timetableEntry.findMany({ where: { class: { students: { some: { id: studentId } } } }, select: { dayOfWeek: true, periodId: true, subject: { select: { name: true } } } });
     const subject = new Map(timetable.map((t) => [`${t.dayOfWeek}:${t.periodId}`, t.subject.name]));
 
+    // A day with a lesson attended, a trip or a gate arrival is only partly missed, not a day absent.
+    const [attended, gate] = await Promise.all([
+      this.prisma.attendanceRecord.findMany({
+        where: { studentId, date: { gte: dbDate(lo), lte: dbDate(hi) }, status: { in: [AttendanceStatus.PRESENT, AttendanceStatus.LATE, AttendanceStatus.ON_TRIP] } },
+        select: { date: true },
+      }),
+      this.prisma.gatePresence.findMany({ where: { studentId, date: { gte: dbDate(lo), lte: dbDate(hi) }, arrivedAt: { not: null } }, select: { date: true } }),
+    ]);
+    const partial = new Set([...attended, ...gate].map((r) => isoDate(r.date)));
+
     const byDate = new Map<string, typeof records>();
     for (const r of records) byDate.set(isoDate(r.date), [...(byDate.get(isoDate(r.date)) ?? []), r]);
     const days = [...byDate.entries()].map(([date, rows]) => {
@@ -288,15 +298,17 @@ export class ExcusesService {
       const status = absent.length === 0 ? 'EXCUSED' : !excuse ? 'NO_EXCUSE' : excuse.status === ExcuseStatus.REJECTED ? 'REJECTED' : excuse.status === ExcuseStatus.PENDING ? 'PENDING' : 'NO_EXCUSE';
       const dow = dbDate(date).getUTCDay();
       return {
-        date, status, absentLessons: absent.length, excusedLessons: rows.length - absent.length,
+        date, status, partial: partial.has(date), absentLessons: absent.length, excusedLessons: rows.length - absent.length,
         lessons: rows.map((r) => ({ period: r.period.number, subject: subject.get(`${dow}:${r.periodId}`) ?? null, status: r.status })).sort((a, b) => a.period - b.period),
         excuse: excuse ? { ...present(excuse), submittedBy: excuse.submittedBy.name } : null,
       };
     });
-    const count = (s: string) => days.filter((d) => d.status === s).length;
+    // Only whole days count as days absent; the others get a count of their own.
+    const whole = days.filter((d) => !d.partial);
+    const count = (s: string) => whole.filter((d) => d.status === s).length;
     return {
       from: lo, to: hi, days,
-      totals: { days: days.length, excused: count('EXCUSED'), pending: count('PENDING'), rejected: count('REJECTED'), noExcuse: count('NO_EXCUSE') },
+      totals: { days: whole.length, excused: count('EXCUSED'), pending: count('PENDING'), rejected: count('REJECTED'), noExcuse: count('NO_EXCUSE'), partDays: days.length - whole.length },
       // Excuses sent for days with no recorded absence yet (a planned absence).
       upcoming: excuses.filter((e) => isoDate(e.toDate) >= today && e.status !== ExcuseStatus.REJECTED).map((e) => ({ ...present(e), submittedBy: e.submittedBy.name })),
     };

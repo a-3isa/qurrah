@@ -306,6 +306,22 @@ describe('Phase 1 core (e2e)', () => {
     expect(res.body.length).toBeGreaterThan(0); // and still reads as before
   });
 
+  it('says which class and period a marking or an away entry is about, and survives a class that is gone', async () => {
+    const period = await prisma.period.findUniqueOrThrow({ where: { id: period1 } });
+    const row = (action: string, entity: string, entityId: string, data?: object) => prisma.auditLog.create({ data: { schoolId, actorId: null, action, entity, entityId, data } });
+    await row('attendance.mark', 'attendance', `${classId}:${period1}:2026-09-30`, { marks: [] });
+    await row('attendance.away', 'class', classId, { classId, date: '2026-09-30' });
+    await row('attendance.away', 'class', 'gone', { classId: 'no-such-class', date: '2026-09-30' });
+    await row('attendance.mark', 'attendance', `no-such-class:${period1}:2026-09-30`, { marks: [] });
+    const body = (await admin.get('/api/audit').expect(200)).body;
+    const about = (action: string, pick: (r: any) => boolean) => body.filter((r: any) => r.action === action && pick(r)).map((r: any) => r.about);
+    expect(about('attendance.mark', (r) => r.entityId.startsWith(classId))).toEqual([`4-A · period ${period.number}`]);
+    expect(about('attendance.away', (r) => r.data.classId === classId)).toEqual(['4-A']);
+    expect(about('attendance.away', (r) => r.data.classId === 'no-such-class')).toEqual([null]);
+    expect(about('attendance.mark', (r) => r.entityId.startsWith('no-such-class'))).toEqual([null]);
+    expect(body.find((r: any) => r.action === 'student.create').about).toBeNull();
+  });
+
   it('validates input', async () => {
     const res = await admin.post('/api/students', { ...(await kid(admin)), code: 'X', firstName: 'A', lastName: 'B', hacker: true }).expect(400);
     expect(JSON.stringify(res.body.message)).toContain('hacker');

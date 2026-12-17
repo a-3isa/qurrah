@@ -303,7 +303,7 @@ export const en = {
   absences: {
     title: 'Absences and excuses', aside: 'Last 6 months', none: 'No absences recorded.',
     status: { EXCUSED: 'Excused', PENDING: 'Excuse waiting', NO_EXCUSE: 'No excuse yet', REJECTED: 'Excuse rejected' } as Record<string, string>,
-    totals: (t: { days: number; excused: number; pending: number; rejected: number; noExcuse: number }) => `${t.days === 1 ? '1 day' : `${t.days} days`} absent · ${t.excused} excused · ${t.pending} waiting · ${t.rejected} rejected · ${t.noExcuse} with no excuse`,
+    totals: (t: { days: number; excused: number; pending: number; rejected: number; noExcuse: number; partDays: number }) => `${t.days === 1 ? '1 day' : `${t.days} days`} absent · ${t.excused} excused · ${t.pending} waiting · ${t.rejected} rejected · ${t.noExcuse} with no excuse${t.partDays ? ` · ${t.partDays === 1 ? '1 day' : `${t.partDays} days`} with missed lessons` : ''}`,
     lessonsN: (n: number) => (n === 1 ? '1 lesson' : `${n} lessons`), date: 'Day', lessons: 'Lessons', state: 'State', excuse: 'Excuse',
     upcoming: 'Excuses for coming days', fromParent: (name: string) => `from ${name}`,
   },
@@ -399,6 +399,7 @@ export const en = {
     term: (n: number): string => (n === 1 ? 'First term' : 'Second term'),
     holidaysTitle: 'Holidays', holidaysHelp: 'Public holidays, the Eids and school closures. The Eid dates follow the lunar calendar; please add them once announced.',
     holidayName: 'Holiday', from: 'From', to: 'To', addHoliday: 'Add holiday', addEgyptHolidays: 'Add Egypt’s fixed holidays', holidaysAdded: (n: number) => (n ? `${n} holidays added` : 'All public holidays are already listed'), noHolidays: 'No holidays yet.',
+    closedThen: { WEEKEND: 'The school is closed on this day for the weekend.', HOLIDAY: (n: string) => `The school is closed on this day: ${n}.`, BREAK: 'The school is closed for the mid-year break.', OUTSIDE_YEAR: 'The school is closed: outside the academic year.' },
     closed: { WEEKEND: 'The school is closed today for the weekend.', HOLIDAY: (n: string) => `The school is closed today: ${n}.`, BREAK: 'The school is closed for the mid-year break.', OUTSIDE_YEAR: 'The school is closed: outside the academic year.' },
     editClass: 'Edit class', saveClass: 'Save class', classSaved: 'Class saved', allStages: 'All stages',
   },
@@ -487,6 +488,21 @@ export const en = {
   audit: {
     sub: 'Who changed what, and when · the latest 200 entries', all: 'All', attendance: 'Attendance', people: 'People', setup: 'Setup',
     when: 'When', who: 'Who', what: 'What', details: 'Details', none: 'Nothing recorded yet.',
+    // How a stored code reads in the Details column, one word for each (the same words the screens use).
+    values: {
+      SICK: 'Illness', APPOINTMENT: 'Appointment', FAMILY: 'Family reason', OTHER: 'Other',
+      NATIONAL_ARABIC: 'National (Arabic)', NATIONAL_LANGUAGES: 'National (Languages)', BRITISH: 'British (IGCSE)', AMERICAN: 'American', IB: 'IB', FRENCH: 'French', GERMAN: 'German', AZHAR: 'Al-Azhar',
+      ENROLLED: 'Enrolled', WAITLISTED: 'Waiting list', WITHDRAWN: 'Withdrawn',
+      DRAFT: 'Draft', OPEN: 'Open for answers', CLOSED: 'Closed', CANCELLED: 'Cancelled',
+      GIVEN: 'Agreed', DECLINED: 'Declined',
+      PRAISE: 'Praise', CONCERN: 'Concern', INCIDENT: 'Incident',
+      MINOR: 'Minor', MODERATE: 'Moderate', SERIOUS: 'Serious',
+      CLASSWORK: 'Classwork', QUIZ: 'Quiz', HOMEWORK: 'Homework', PROJECT: 'Project', MIDTERM: 'Midterm exam', FINAL: 'Final exam',
+      NOT_IN_CLASS: 'Missed a lesson', LEFT_LESSON: 'Left lesson early', LEFT_EARLY: 'Early dismissal', STRAP_NOT_SEEN: 'Band not detected', LOW_BATTERY: 'Band battery low', GATEWAY_OFFLINE: 'Reader offline', ABSENT_UNKNOWN: 'Urgent: whereabouts unknown',
+      SCHOOL: 'Whole school', GRADES: 'Year groups', CLASSES: 'Classes', ACTIVITY: 'A club',
+      GATE: 'Gate', ROOM: 'Room', BUS: 'Bus', CANTEEN: 'Canteen',
+      ESSENTIALS: 'Essentials', SMART: 'Smart', COMPLETE: 'Complete',
+    } as Record<string, string>,
     actions: {
       'attendance.mark': 'Marked attendance', 'attendance.away': 'Marked a class away', 'excuse.submit': 'A parent sent an excuse', 'excuse.approve': 'Accepted an excuse', 'excuse.reject': 'Rejected an excuse', 'exception.resolve': 'Resolved a follow-up',
       'student.create': 'Added a student', 'student.update': 'Changed a student', 'student.import': 'Imported from Excel',
@@ -862,7 +878,7 @@ export const ar: Dict = {
   absences: {
     title: 'الغياب والأعذار', aside: 'آخر 6 أشهر', none: 'لا يوجد غياب مسجّل.',
     status: { EXCUSED: 'غياب بعذر', PENDING: 'العذر بانتظار القرار', NO_EXCUSE: 'بلا عذر حتى الآن', REJECTED: 'العذر مرفوض' },
-    totals: (t) => `${t.days === 1 ? 'يوم غياب واحد' : `${t.days} أيام غياب`} · ${t.excused} بعذر · ${t.pending} بانتظار القرار · ${t.rejected} مرفوض · ${t.noExcuse} بلا عذر`,
+    totals: (t) => `${t.days === 1 ? 'يوم غياب واحد' : `${t.days} أيام غياب`} · ${t.excused} بعذر · ${t.pending} بانتظار القرار · ${t.rejected} مرفوض · ${t.noExcuse} بلا عذر${t.partDays ? ` · ${arN(t.partDays, 'يوم واحد به حصص فائتة', 'يومان بهما حصص فائتة', 'أيام بها حصص فائتة', 'يومًا بها حصص فائتة')}` : ''}`,
     lessonsN: (n) => (n === 1 ? 'حصة واحدة' : `${n} حصص`), date: 'اليوم', lessons: 'الحصص', state: 'الحالة', excuse: 'العذر',
     upcoming: 'أعذار للأيام القادمة', fromParent: (name) => `من ${name}`,
   },
@@ -958,6 +974,7 @@ export const ar: Dict = {
     term: (n) => (n === 1 ? 'الفصل الدراسي الأول' : 'الفصل الدراسي الثاني'),
     holidaysTitle: 'العطلات', holidaysHelp: 'العطلات الرسمية والأعياد وأيام إغلاق المدرسة. مواعيد الأعياد تتبع التقويم الهجري، لذا يُرجى إضافتها عند إعلانها.',
     holidayName: 'العطلة', from: 'من', to: 'إلى', addHoliday: 'إضافة عطلة', addEgyptHolidays: 'إضافة العطلات الرسمية الثابتة', holidaysAdded: (n) => (n ? `تمت إضافة ${arN(n, 'عطلة واحدة', 'عطلتين', 'عطلات', 'عطلة')}` : 'جميع العطلات الرسمية مضافة بالفعل'), noHolidays: 'لا توجد عطلات بعد.',
+    closedThen: { WEEKEND: 'المدرسة مغلقة في هذا اليوم لعطلة نهاية الأسبوع.', HOLIDAY: (n) => `المدرسة مغلقة في هذا اليوم: ${n}.`, BREAK: 'المدرسة مغلقة لإجازة نصف العام.', OUTSIDE_YEAR: 'المدرسة مغلقة: خارج العام الدراسي.' },
     closed: { WEEKEND: 'المدرسة مغلقة اليوم لعطلة نهاية الأسبوع.', HOLIDAY: (n) => `المدرسة مغلقة اليوم: ${n}.`, BREAK: 'المدرسة مغلقة لإجازة نصف العام.', OUTSIDE_YEAR: 'المدرسة مغلقة: خارج العام الدراسي.' },
     editClass: 'تعديل الفصل', saveClass: 'حفظ الفصل', classSaved: 'تم حفظ الفصل', allStages: 'كل المراحل',
   },
@@ -1046,6 +1063,20 @@ export const ar: Dict = {
   audit: {
     sub: 'من غيّر ماذا ومتى · آخر 200 عملية', all: 'الكل', attendance: 'الحضور', people: 'الأشخاص', setup: 'الإعداد',
     when: 'الوقت', who: 'مَن', what: 'ماذا', details: 'التفاصيل', none: 'لم يُسجل شيء بعد.',
+    values: {
+      SICK: 'مرض', APPOINTMENT: 'موعد', FAMILY: 'ظرف عائلي', OTHER: 'أخرى',
+      NATIONAL_ARABIC: 'عربي', NATIONAL_LANGUAGES: 'لغات', BRITISH: 'بريطاني (IGCSE)', AMERICAN: 'أمريكي', IB: 'IB', FRENCH: 'فرنسي', GERMAN: 'ألماني', AZHAR: 'أزهري',
+      ENROLLED: 'مشترك', WAITLISTED: 'قائمة الانتظار', WITHDRAWN: 'منسحب',
+      DRAFT: 'مسودة', OPEN: 'مفتوحة للردود', CLOSED: 'مغلقة', CANCELLED: 'ملغاة',
+      GIVEN: 'موافق', DECLINED: 'غير موافق',
+      PRAISE: 'ثناء', CONCERN: 'ملاحظة للمتابعة', INCIDENT: 'واقعة',
+      MINOR: 'بسيطة', MODERATE: 'متوسطة', SERIOUS: 'جسيمة',
+      CLASSWORK: 'أعمال الفصل', QUIZ: 'اختبار قصير', HOMEWORK: 'واجب', PROJECT: 'مشروع', MIDTERM: 'امتحان منتصف الفصل', FINAL: 'امتحان نهاية الفصل',
+      NOT_IN_CLASS: 'غياب عن حصة', LEFT_LESSON: 'مغادرة الحصة مبكرًا', LEFT_EARLY: 'انصراف مبكر', STRAP_NOT_SEEN: 'لم يُرصد السوار', LOW_BATTERY: 'بطارية السوار منخفضة', GATEWAY_OFFLINE: 'جهاز القراءة متوقف', ABSENT_UNKNOWN: 'عاجل: مكان الطالب غير معروف',
+      SCHOOL: 'المدرسة كلها', GRADES: 'صفوف دراسية', CLASSES: 'فصول', ACTIVITY: 'نادٍ',
+      GATE: 'البوابة', ROOM: 'فصل', BUS: 'الحافلة', CANTEEN: 'المقصف',
+      ESSENTIALS: 'Essentials', SMART: 'Smart', COMPLETE: 'Complete',
+    },
     actions: {
       'attendance.mark': 'سجّل الحضور', 'attendance.away': 'سجّل فصلًا خارج المدرسة', 'excuse.submit': 'أرسل ولي أمر عذرًا', 'excuse.approve': 'قُبل عذر', 'excuse.reject': 'رُفض عذر', 'exception.resolve': 'أنهى متابعة',
       'student.create': 'أضاف طالبًا', 'student.update': 'عدّل بيانات طالب', 'student.import': 'استورد من Excel',

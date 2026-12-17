@@ -2,6 +2,7 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { todayCairo } from '@/lib/api';
+import { closedText } from '@/lib/day';
 import { useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { Lesson, LessonRow } from '@/components/Lessons';
@@ -13,9 +14,7 @@ function TakeAttendance() {
   const lessons = useApi<Lesson[]>(`/attendance/my-lessons?date=${date}`);
   // A weekend, holiday or break says so, rather than looking like a day with no timetable.
   const day = useApi<{ open: boolean; reason?: 'WEEKEND' | 'HOLIDAY' | 'BREAK' | 'OUTSIDE_YEAR'; name?: string }>(`/school/day?date=${date}`);
-  const closed = day.data && !day.data.open
-    ? day.data.reason === 'HOLIDAY' ? t.eg.closed.HOLIDAY(day.data.name ?? '') : t.eg.closed[(day.data.reason ?? 'WEEKEND') as 'WEEKEND' | 'BREAK' | 'OUTSIDE_YEAR']
-    : null;
+  const closed = closedText(t, day.data, date === todayCairo());
   // A school has many classes and each has several lessons a day: narrow the list to one class, or to what still needs marking.
   const [classId, setClassId] = useState('');
   const [onlyOpen, setOnlyOpen] = useState(false);

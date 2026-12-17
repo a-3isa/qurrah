@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { dateTimeCairo, post, timeCairo, todayCairo } from '@/lib/api';
+import { dateTimeCairo, nowCairo, post, timeCairo, todayCairo } from '@/lib/api';
+import { closedText, headlinePeriod } from '@/lib/day';
 import { useApi, useEvery } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -22,9 +23,7 @@ export default function TodayPage() {
   const hasAttendance = me.modules.includes('attendance') && me.role !== 'TEACHER';
   const summary = useApi(hasAttendance ? `/attendance/summary?date=${date}` : null);
   const status = useApi<any>(`/school/day?date=${date}`);
-  const closed = status.data && !status.data.open
-    ? status.data.reason === 'HOLIDAY' ? t.eg.closed.HOLIDAY(status.data.name) : t.eg.closed[status.data.reason as 'WEEKEND' | 'BREAK' | 'OUTSIDE_YEAR']
-    : null;
+  const closed = closedText(t, status.data, true);
   const exceptions = useApi<any[]>(hasAttendance ? `/attendance/exceptions?date=${date}&status=OPEN` : null);
   const messages = useApi<any[]>(me.role === 'TEACHER' ? null : '/notifications');
   const lessons = useApi<Lesson[]>(hasAttendance && me.role === 'SCHOOL_ADMIN' ? `/attendance/my-lessons?date=${date}` : null);
@@ -32,7 +31,7 @@ export default function TodayPage() {
   useEvery(15_000, refresh, hasAttendance);
 
   const periods: any[] = summary.data?.periods ?? [];
-  const latest = [...periods].reverse().find((p) => Object.values(p.counts as Record<string, number>).some((n) => n > 0));
+  const latest = headlinePeriod(periods as { startTime: string; counts: Record<string, number>; number: number }[], nowCairo());
   const c = latest?.counts ?? { PRESENT: 0, LATE: 0, ABSENT: 0, ON_TRIP: 0, EXCUSED: 0 };
   const open = exceptions.data ?? [];
   const oldest = open.length ? open.reduce((a, b) => (a.createdAt < b.createdAt ? a : b)) : null;

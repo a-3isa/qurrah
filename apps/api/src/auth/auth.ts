@@ -155,8 +155,8 @@ export class AuthService {
     return this.prisma.verificationCode.create({ data: { target, purpose, codeHash: 'none', expiresAt: new Date() } });
   }
 
-  /** Checks a code and uses it up. Attempts are counted atomically before comparing. */
-  private async useCode(target: string, purpose: CodePurpose, code: string) {
+  /** Checks a code without using it up. Each try is counted before comparing. Returns the code's row. */
+  private async checkCode(target: string, purpose: CodePurpose, code: string): Promise<string> {
     const row = await this.prisma.verificationCode.findFirst({ where: { target, purpose, usedAt: null }, orderBy: { createdAt: 'desc' } });
     if (!row || row.expiresAt < new Date()) throw wrongCode();
     const { count } = await this.prisma.verificationCode.updateMany({
@@ -164,8 +164,18 @@ export class AuthService {
       data: { attempts: { increment: 1 } },
     });
     if (count !== 1 || row.codeHash !== hashCode(target, code)) throw wrongCode();
-    const used = await this.prisma.verificationCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
+    return row.id;
+  }
+
+  /** Uses a checked code up. Fails if it was used in the meantime. */
+  private async spendCode(id: string): Promise<void> {
+    const used = await this.prisma.verificationCode.updateMany({ where: { id, usedAt: null }, data: { usedAt: new Date() } });
     if (used.count !== 1) throw wrongCode();
+  }
+
+  /** Checks a code and uses it up. */
+  private async useCode(target: string, purpose: CodePurpose, code: string) {
+    await this.spendCode(await this.checkCode(target, purpose, code));
   }
 
   private async phoneFree(phone: string, userId: string) {
@@ -236,11 +246,13 @@ export class AuthService {
   /** Step 2. The emailed code proves the email; the mobile then gets a WhatsApp code. */
   async signupPhone(rawEmail: string, emailCode: string, phone: string) {
     const email = rawEmail.trim().toLowerCase();
-    await this.useCode(email, CodePurpose.SIGNUP, emailCode);
+    // A refused mobile must not use the emailed code up: it is spent only once the WhatsApp code is sent.
+    const codeId = await this.checkCode(email, CodePurpose.SIGNUP, emailCode);
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user?.active || user.role !== Role.PARENT || user.passwordHash) throw wrongCode();
     await this.phoneFree(phone, user.id);
     await this.sendPhoneCode(phone);
+    await this.spendCode(codeId);
     const ticket = await this.jwt.signAsync({ sub: user.id, phone }, { secret: TICKET_SECRET(), expiresIn: '30m' });
     return { ticket, sentTo: phone, expiresInSeconds: CODE_TTL_MS / 1000 };
   }
