@@ -51,3 +51,24 @@ describe('the Activity log’s words for stored codes', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('behaviour categories in the Activity log', () => {
+  const categories = readFileSync(join(__dirname, '..', '..', 'api', 'src', 'behaviour', 'categories.ts'), 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => /^\s+(PRAISE|CONCERN|INCIDENT): \[/.test(line))
+    .flatMap((line) => [...line.matchAll(/'([A-Z]+)'/g)].map((m) => m[1]));
+
+  it('reads the categories from the API', () => {
+    expect(categories).toContain('DAMAGE');
+    expect(categories.length).toBe(17);
+  });
+
+  it('writes each one as the word the behaviour screens use', () => {
+    for (const code of categories) {
+      expect(detailsText({ category: code }, en), code).toBe(`Category: ${en.beh.cat[code]}`);
+      expect(detailsText({ category: code }, ar), code).toBe(`Category: ${ar.beh.cat[code]}`);
+    }
+    expect(detailsText({ category: 'DAMAGE' }, en)).toBe('Category: Damage to property');
+    expect(detailsText({ category: 'KINDNESS' }, ar)).toBe('Category: حسن الخلق');
+  });
+});
