@@ -488,6 +488,21 @@ export const en = {
   audit: {
     sub: 'Who changed what, and when · the latest 200 entries', all: 'All', attendance: 'Attendance', people: 'People', setup: 'Setup',
     when: 'When', who: 'Who', what: 'What', details: 'Details', none: 'Nothing recorded yet.',
+    // How a stored code reads in the Details column, one word for each (the same words the screens use).
+    values: {
+      SICK: 'Illness', APPOINTMENT: 'Appointment', FAMILY: 'Family reason', OTHER: 'Other',
+      NATIONAL_ARABIC: 'National (Arabic)', NATIONAL_LANGUAGES: 'National (Languages)', BRITISH: 'British (IGCSE)', AMERICAN: 'American', IB: 'IB', FRENCH: 'French', GERMAN: 'German', AZHAR: 'Al-Azhar',
+      ENROLLED: 'Enrolled', WAITLISTED: 'Waiting list', WITHDRAWN: 'Withdrawn',
+      DRAFT: 'Draft', OPEN: 'Open for answers', CLOSED: 'Closed', CANCELLED: 'Cancelled',
+      GIVEN: 'Agreed', DECLINED: 'Declined',
+      PRAISE: 'Praise', CONCERN: 'Concern', INCIDENT: 'Incident',
+      MINOR: 'Minor', MODERATE: 'Moderate', SERIOUS: 'Serious',
+      CLASSWORK: 'Classwork', QUIZ: 'Quiz', HOMEWORK: 'Homework', PROJECT: 'Project', MIDTERM: 'Midterm exam', FINAL: 'Final exam',
+      NOT_IN_CLASS: 'Missed a lesson', LEFT_LESSON: 'Left lesson early', LEFT_EARLY: 'Early dismissal', STRAP_NOT_SEEN: 'Band not detected', LOW_BATTERY: 'Band battery low', GATEWAY_OFFLINE: 'Reader offline', ABSENT_UNKNOWN: 'Urgent: whereabouts unknown',
+      SCHOOL: 'Whole school', GRADES: 'Year groups', CLASSES: 'Classes', ACTIVITY: 'A club',
+      GATE: 'Gate', ROOM: 'Room', BUS: 'Bus', CANTEEN: 'Canteen',
+      ESSENTIALS: 'Essentials', SMART: 'Smart', COMPLETE: 'Complete',
+    } as Record<string, string>,
     actions: {
       'attendance.mark': 'Marked attendance', 'attendance.away': 'Marked a class away', 'excuse.submit': 'A parent sent an excuse', 'excuse.approve': 'Accepted an excuse', 'excuse.reject': 'Rejected an excuse', 'exception.resolve': 'Resolved a follow-up',
       'student.create': 'Added a student', 'student.update': 'Changed a student', 'student.import': 'Imported from Excel',
@@ -1048,6 +1063,20 @@ export const ar: Dict = {
   audit: {
     sub: 'من غيّر ماذا ومتى · آخر 200 عملية', all: 'الكل', attendance: 'الحضور', people: 'الأشخاص', setup: 'الإعداد',
     when: 'الوقت', who: 'مَن', what: 'ماذا', details: 'التفاصيل', none: 'لم يُسجل شيء بعد.',
+    values: {
+      SICK: 'مرض', APPOINTMENT: 'موعد', FAMILY: 'ظرف عائلي', OTHER: 'أخرى',
+      NATIONAL_ARABIC: 'عربي', NATIONAL_LANGUAGES: 'لغات', BRITISH: 'بريطاني (IGCSE)', AMERICAN: 'أمريكي', IB: 'IB', FRENCH: 'فرنسي', GERMAN: 'ألماني', AZHAR: 'أزهري',
+      ENROLLED: 'مشترك', WAITLISTED: 'قائمة الانتظار', WITHDRAWN: 'منسحب',
+      DRAFT: 'مسودة', OPEN: 'مفتوحة للردود', CLOSED: 'مغلقة', CANCELLED: 'ملغاة',
+      GIVEN: 'موافق', DECLINED: 'غير موافق',
+      PRAISE: 'ثناء', CONCERN: 'ملاحظة للمتابعة', INCIDENT: 'واقعة',
+      MINOR: 'بسيطة', MODERATE: 'متوسطة', SERIOUS: 'جسيمة',
+      CLASSWORK: 'أعمال الفصل', QUIZ: 'اختبار قصير', HOMEWORK: 'واجب', PROJECT: 'مشروع', MIDTERM: 'امتحان منتصف الفصل', FINAL: 'امتحان نهاية الفصل',
+      NOT_IN_CLASS: 'غياب عن حصة', LEFT_LESSON: 'مغادرة الحصة مبكرًا', LEFT_EARLY: 'انصراف مبكر', STRAP_NOT_SEEN: 'لم يُرصد السوار', LOW_BATTERY: 'بطارية السوار منخفضة', GATEWAY_OFFLINE: 'جهاز القراءة متوقف', ABSENT_UNKNOWN: 'عاجل: مكان الطالب غير معروف',
+      SCHOOL: 'المدرسة كلها', GRADES: 'صفوف دراسية', CLASSES: 'فصول', ACTIVITY: 'نادٍ',
+      GATE: 'البوابة', ROOM: 'فصل', BUS: 'الحافلة', CANTEEN: 'المقصف',
+      ESSENTIALS: 'Essentials', SMART: 'Smart', COMPLETE: 'Complete',
+    },
     actions: {
       'attendance.mark': 'سجّل الحضور', 'attendance.away': 'سجّل فصلًا خارج المدرسة', 'excuse.submit': 'أرسل ولي أمر عذرًا', 'excuse.approve': 'قُبل عذر', 'excuse.reject': 'رُفض عذر', 'exception.resolve': 'أنهى متابعة',
       'student.create': 'أضاف طالبًا', 'student.update': 'عدّل بيانات طالب', 'student.import': 'استورد من Excel',

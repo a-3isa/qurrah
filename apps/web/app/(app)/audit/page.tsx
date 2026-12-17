@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { dateTimeCairo } from '@/lib/api';
+import { detailsText } from '@/lib/auditText';
 import { useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { Empty, ErrorNote, PageHead, Tabs } from '@/components/ui';
@@ -11,20 +12,6 @@ const AREA: Record<string, Filter> = {
   attendance: 'attendance', exception: 'attendance', excuse: 'attendance',
   student: 'people', guardian: 'people', staff: 'people', parent: 'people',
 };
-
-const words = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
-
-/** A change's details as short readable text: "Note: Spoke with the mother · Type: LEFT_EARLY". Hides internal ids. */
-function detailsText(data: unknown): string {
-  if (data == null || typeof data !== 'object') return data == null ? '' : String(data);
-  return Object.entries(data as Record<string, unknown>)
-    .filter(([k, v]) => v != null && v !== '' && !/(^id$|Id$|Ids$)/.test(k))
-    .map(([k, v]) => {
-      const value = Array.isArray(v) ? `${v.length}` : typeof v === 'object' ? detailsText(v) : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v);
-      return `${words(k)}: ${value}`;
-    })
-    .join(' · ');
-}
 
 export default function AuditPage() {
   const { t, x, staff } = useI18n();
@@ -50,7 +37,7 @@ export default function AuditPage() {
                     {a.actor ? <>{x(staff(a.actor))}<div className="small muted">{t.roles[a.actor.role as keyof typeof t.roles] ?? a.actor.role}</div></> : <span className="muted">—</span>}
                   </td>
                   <td className="strong" style={{ fontSize: 14 }}>{t.audit.actions[a.action as keyof typeof t.audit.actions] ?? a.action}</td>
-                  <td className="small muted" style={{ maxWidth: 520, overflowWrap: 'anywhere' }}>{a.data ? x(detailsText(a.data)) : ''}</td>
+                  <td className="small muted" style={{ maxWidth: 520, overflowWrap: 'anywhere' }}>{x([a.about, a.data ? detailsText(a.data, t) : ''].filter(Boolean).join(' · '))}</td>
                 </tr>
               ))}
             </tbody>
