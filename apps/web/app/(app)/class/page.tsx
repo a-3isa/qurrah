@@ -1,4 +1,5 @@
 'use client';
+import { closedText } from '@/lib/day';
 import { useApi, useEvery } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { ErrorNote } from '@/components/ui';
@@ -9,9 +10,7 @@ export default function MyClassNowPage() {
   const { t, x } = useI18n();
   const current = useApi<{ date: string; now: any; next: any }>('/attendance/now');
   const status = useApi<any>(current.data ? `/school/day?date=${current.data.date}` : null);
-  const closed = status.data && !status.data.open
-    ? status.data.reason === 'HOLIDAY' ? t.eg.closed.HOLIDAY(status.data.name) : t.eg.closed[status.data.reason as 'WEEKEND' | 'BREAK' | 'OUTSIDE_YEAR']
-    : null;
+  const closed = closedText(t, status.data, true);
 
   // Move on to the next lesson by itself when the bell goes.
   useEvery(60_000, current.reload);
