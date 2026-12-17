@@ -87,6 +87,19 @@ describe('Parents sign up in the app (e2e)', () => {
     await http().post('/api/auth/signup').send({ email: 'amr@x.eg' }).expect(201);
     const res = await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: emailCode('amr@x.eg'), phone: '+201600000777' }).expect(400);
     expect(res.body.message).toBe('This mobile number is already used by another account.');
+    // The refusal didn’t use up the emailed code: the same code works with a free number, once.
+    const code = emailCode('amr@x.eg');
+    const ok = await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: code, phone: '+201600000778' }).expect(201);
+    expect(ok.body.ticket).toBeDefined();
+    await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: code, phone: '+201600000778' }).expect(401);
+  });
+
+  it('a code can’t be used to try number after number', async () => {
+    await admin.post('/api/students', { ...(await kid(admin)), code: 'S3', firstName: 'Karim', lastName: 'Said', parent: { relation: 'MOTHER', name: 'Zeina', email: 'zeina@x.eg' } }).expect(201);
+    await http().post('/api/auth/signup').send({ email: 'zeina@x.eg' }).expect(201);
+    const code = emailCode('zeina@x.eg');
+    for (let i = 0; i < 5; i++) await http().post('/api/auth/signup/phone').send({ email: 'zeina@x.eg', emailCode: code, phone: '+201600000777' }).expect(400);
+    await http().post('/api/auth/signup/phone').send({ email: 'zeina@x.eg', emailCode: code, phone: '+201600000779' }).expect(401);
   });
 
   it('signs in with email only, not the mobile number', async () => {
