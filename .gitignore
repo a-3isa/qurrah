@@ -35,3 +35,6 @@ desktop.ini
 # Claude Code: personal settings and notes stay on each computer
 .claude/settings.local.json
 CLAUDE.local.md
+
+# The platform overview PDF stays on the owner's machine, not in the public repo.
+docs/School-Platform-Overview.pdf
