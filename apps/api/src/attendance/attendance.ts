@@ -12,6 +12,7 @@ import { ExcusesModule, ExcusesService } from '../excuses/excuses';
 import { ActivitiesModule } from '../activities/activities.module';
 import { TripsService } from '../activities/trips';
 import { RegisterReminders } from './register-reminders';
+import { Heartbeat } from './heartbeat';
 
 class MarkDto {
   @IsString() studentId: string;
@@ -118,6 +119,7 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
     private readonly excuses: ExcusesService,
     private readonly trips: TripsService,
     private readonly reminders: RegisterReminders,
+    private readonly heartbeat: Heartbeat,
   ) {}
 
   onModuleInit() {
@@ -150,16 +152,19 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
       ['trip reminders', () => this.trips.remind(now)],
       ['push messages', () => this.notifications.flush()],
     ];
+    const failed: string[] = [];
     try {
       for (const [name, run] of steps) {
         try {
           await run();
         } catch (e) {
+          failed.push(name);
           this.logger.error(`${name} failed`, e instanceof Error ? e.stack : String(e));
         }
       }
     } finally {
       this.running = false;
+      await this.heartbeat.report(failed);
     }
   }
 }
@@ -167,7 +172,7 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
 @Module({
   imports: [DevicesModule, ExcusesModule, ActivitiesModule],
   controllers: [AttendanceController, ParentAttendanceController],
-  providers: [AttendanceService, AttendanceJobs, RegisterReminders],
-  exports: [AttendanceService],
+  providers: [AttendanceService, AttendanceJobs, RegisterReminders, Heartbeat],
+  exports: [AttendanceService, Heartbeat],
 })
 export class AttendanceModule {}

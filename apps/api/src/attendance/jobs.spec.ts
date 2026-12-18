@@ -4,6 +4,7 @@ import { AttendanceJobs } from './attendance';
 /** The seven steps of the minute job, recorded in the order they run. */
 function make(fail?: string) {
   const ran: string[] = [];
+  const reports: string[][] = [];
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
   const step = (name: string, wait = false) => async () => {
@@ -18,8 +19,9 @@ function make(fail?: string) {
     { applyApproved: step('approved'), checkAlerts: step('alerts') } as never,
     { remind: step('trips') } as never,
     { check: step('reminders') } as never,
+    { report: async (failed: string[]) => void reports.push(failed) } as never,
   );
-  return { jobs, ran, release };
+  return { jobs, ran, release, reports };
 }
 
 describe('AttendanceJobs', () => {
@@ -51,5 +53,24 @@ describe('AttendanceJobs', () => {
     expect(ran).toEqual(['evaluator', 'reminders', 'absence', 'approved', 'alerts', 'trips', 'flush']);
     await jobs.tick();
     expect(ran.filter((s) => s === 'evaluator')).toHaveLength(2);
+  });
+
+  it('tells the heartbeat which steps failed, once per minute that ran', async () => {
+    const ok = make();
+    await ok.jobs.tick();
+    expect(ok.reports).toEqual([[]]);
+    const broken = make('absence');
+    await broken.jobs.tick();
+    expect(broken.reports).toEqual([['absence notices']]);
+  });
+
+  it('does not report a minute it skipped', async () => {
+    const { jobs, reports, release } = make('wait');
+    const first = jobs.tick();
+    await jobs.tick();
+    expect(reports).toEqual([]);
+    release();
+    await first;
+    expect(reports).toEqual([[]]);
   });
 });

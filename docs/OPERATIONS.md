@@ -18,8 +18,18 @@ Set these in the server's environment (or `apps/api/.env`). Names are the same a
 | `FIREBASE_SERVICE_ACCOUNT` | The path to the service account key file, or the JSON itself. See `docs/PUSH.md`. | No push notifications; the app's list still works. |
 | `SMTP_URL`, `EMAIL_FROM` | An email account to send from. | Sign-up and password codes are only written in the server log. |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_OTP_TEMPLATE` | A WhatsApp Business account with an approved code template. | Mobile codes are only written in the server log. |
+| `JOBS_HEARTBEAT_URL` | The ping address of a check at a heartbeat monitor (see Monitoring below). | Nobody is told if the minute jobs stop or a step fails, such as the 08:15 absence messages. |
 
 Run the API behind HTTPS only. More than one API server is fine: wrong passwords are counted in the database, and `CHAT_ADAPTER=postgres` shares live chat.
+
+## Monitoring (your task at two monitoring services)
+
+Two things must reach your phone during the school day: the server being down, and the minute jobs (registers, absence messages, push) stopping or failing.
+
+1. **The minute jobs.** At a heartbeat monitor (Healthchecks.io's free plan is enough), create a check with a **period of 2 minutes** and a **grace of 3 minutes**. Copy its ping address into `JOBS_HEARTBEAT_URL` and restart the API. After every minute the jobs ran, the API calls that address; when a step failed it calls the address with `/fail` added and sends the names of the steps that broke. The monitor alerts you when a failure arrives or the pings stop.
+2. **The server.** At an uptime monitor, check `https://<api address>/api/health` every **5 minutes**. It answers `200` with `{"ok":true,"db":true,"lastTickAt":"…"}` when the server and its database are up, and `503` when the database can't be reached. `lastTickAt` is when that server last finished a minute of jobs.
+3. Send both monitors' alerts to your phone (app notification, SMS or Telegram), not only to email.
+4. **Test it once:** stop the API for 5 minutes and check that both alerts arrive.
 
 ## Restrict the Firebase keys (your task in the Google Cloud console)
 
