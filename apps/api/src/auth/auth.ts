@@ -140,6 +140,8 @@ export class AuthService {
   // ---- codes ----------------------------------------------------------------
 
   private async limit(target: string, purpose: CodePurpose) {
+    // The hour the limit counts; older rows are only clutter, and public routes write one for any email.
+    await this.prisma.verificationCode.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 3600_000) } } });
     const recent = await this.prisma.verificationCode.count({ where: { target, purpose, createdAt: { gt: new Date(Date.now() - 3600_000) } } });
     if (recent >= MAX_CODES_PER_HOUR) throw new HttpException('Too many codes. Try again in an hour.', HttpStatus.TOO_MANY_REQUESTS);
   }

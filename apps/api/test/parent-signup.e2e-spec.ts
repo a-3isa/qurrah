@@ -153,4 +153,12 @@ describe('Parents sign up in the app (e2e)', () => {
     await http().post('/api/auth/password/forgot').send({ email: 'admin@signup.eg' }).expect(429);
     await http().post('/api/auth/signup').send({ email: 'not-an-email' }).expect(400);
   });
+
+  it('forgets codes older than an hour', async () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 3600_000);
+    await prisma.verificationCode.create({ data: { target: 'stale@x.eg', purpose: 'SIGNUP', codeHash: 'none', createdAt: twoHoursAgo, expiresAt: twoHoursAgo } });
+    await http().post('/api/auth/signup').send({ email: 'fresh-prune@x.eg' }).expect(201);
+    expect(await prisma.verificationCode.count({ where: { target: 'stale@x.eg' } })).toBe(0);
+    expect(await prisma.verificationCode.count({ where: { target: 'fresh-prune@x.eg' } })).toBe(1);
+  });
 });
