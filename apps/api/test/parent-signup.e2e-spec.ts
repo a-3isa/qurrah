@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Client, login, ownerClient, startApp, KID, kid } from './helpers';
@@ -80,6 +81,26 @@ describe('Parents sign up in the app (e2e)', () => {
     // The app shows the school's name and crest; a parent may read it (no crest uploaded yet).
     expect((await parent.get('/api/auth/me').expect(200)).body).toEqual(expect.objectContaining({ schoolName: expect.any(String), schoolLogo: false }));
     await parent.get('/api/school/logo').expect(404);
+  });
+
+  it('stops resending after five codes and keeps the first deadline', async () => {
+    await admin.post('/api/students', { ...(await kid(admin)), code: 'S9', firstName: 'Omar', lastName: 'Resend', parent: { relation: 'GUARDIAN', name: 'Resender', email: 'resend@x.eg' } }).expect(201);
+    await http().post('/api/auth/signup').send({ email: 'resend@x.eg' }).expect(201);
+    const first = await http().post('/api/auth/signup/phone').send({ email: 'resend@x.eg', emailCode: emailCode('resend@x.eg')!, phone: '+201600001000' }).expect(201);
+    const exp = (t: string) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString()).exp as number;
+    let ticket: string = first.body.ticket;
+    for (let i = 1; i <= 5; i++) ticket = (await http().post('/api/auth/signup/resend').send({ ticket, phone: `+20160000100${i}` }).expect(201)).body.ticket;
+    expect(Math.abs(exp(ticket) - exp(first.body.ticket))).toBeLessThanOrEqual(2);
+    // A resend never lives past half an hour from when step 2 began, whatever the ticket it came from says.
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: 'resend@x.eg' } });
+    const started = Math.floor(Date.now() / 1000) - 25 * 60;
+    const old = await app.get(JwtService).signAsync({ sub: user.id, phone: '+201600001000', started, n: 0 }, { secret: 'test-secret:signup-ticket', expiresIn: '1h' });
+    const renewed = await http().post('/api/auth/signup/resend').send({ ticket: old, phone: '+201600001007' }).expect(201);
+    expect(Math.abs(exp(renewed.body.ticket) - (started + 30 * 60))).toBeLessThanOrEqual(2);
+    const late = await app.get(JwtService).signAsync({ sub: user.id, phone: '+201600001000', started: started - 10 * 60, n: 0 }, { secret: 'test-secret:signup-ticket', expiresIn: '1h' });
+    await http().post('/api/auth/signup/resend').send({ ticket: late, phone: '+201600001008' }).expect(401);
+    const sixth = await http().post('/api/auth/signup/resend').send({ ticket, phone: '+201600001006' }).expect(429);
+    expect(sixth.body.message).toBe('Too many codes. Try again in an hour.');
   });
 
   it('refuses a mobile another account already uses', async () => {
