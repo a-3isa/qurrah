@@ -100,6 +100,31 @@ describe('Register not taken (e2e)', () => {
     expect((await prisma.attendanceException.findUniqueOrThrow({ where: { dedupeKey: keyOf(classB) } })).status).toBe('OPEN');
   });
 
+  it('closes the follow-up when the class is marked away', async () => {
+    await admin.post('/api/attendance/aways', { classId: classB, date, fromPeriod: 1, toPeriod: 1, reason: 'Museum visit' }).expect(201);
+    await reminders.check(at('09:35'));
+    const row = await prisma.attendanceException.findUniqueOrThrow({ where: { dedupeKey: keyOf(classB) } });
+    expect(row.status).toBe('RESOLVED');
+    expect(row.note).toBe('Register taken');
+  });
+
+  it('closes the follow-up when the missing child leaves the class', async () => {
+    // A fresh lesson in period 2: one child marked, the other then deactivated.
+    const p2 = (await admin.post('/api/periods', { number: 2, startTime: '10:00', endTime: '10:45' })).body.id;
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const room = (await admin.post('/api/rooms', { name: 'Room 4-A P2' })).body.id;
+    const subject = (await prisma.subject.findFirstOrThrow({ where: { schoolId } })).id;
+    await admin.post('/api/timetable', { classId: classA, dayOfWeek: dow, periodId: p2, roomId: room, subjectId: subject }).expect(201);
+    await admin.put(`/api/attendance/classes/${classA}/periods/${p2}`, { date, marks: [{ studentId: a[0], status: 'PRESENT' }] }).expect(200);
+    await reminders.check(at('10:10'));
+    const key = `REGISTER_NOT_TAKEN:${classA}:${p2}:${date}`;
+    expect((await prisma.attendanceException.findUniqueOrThrow({ where: { dedupeKey: key } })).status).toBe('OPEN');
+    await prisma.student.update({ where: { id: a[1] }, data: { active: false } });
+    await reminders.check(at('10:11'));
+    expect((await prisma.attendanceException.findUniqueOrThrow({ where: { dedupeKey: key } })).status).toBe('RESOLVED');
+    await prisma.student.update({ where: { id: a[1] }, data: { active: true } });
+  });
+
   it('skips automatic schools', async () => {
     await prisma.attendanceException.deleteMany({ where: { schoolId, type: 'REGISTER_NOT_TAKEN' } });
     await prisma.school.update({ where: { id: schoolId }, data: { attendanceMode: 'AUTOMATIC' } });

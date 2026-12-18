@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AttendanceMode, ExceptionType } from '@prisma/client';
+import { AttendanceMode, ExceptionStatus, ExceptionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { localParts } from '../common/time';
 import { dbDate } from '../common/dates';
@@ -50,10 +50,27 @@ export class RegisterReminders {
       const size = new Map(sizes.map((s) => [s.classId, s._count._all]));
       const marked = new Map(counts.map((c) => [`${c.classId}:${c.periodId}`, c._count._all]));
 
-      const missing = lessons.filter((l) => {
+      const isMissing = (l: { classId: string; periodId: string }) => {
         const students = size.get(l.classId) ?? 0;
         return students > 0 && (marked.get(`${l.classId}:${l.periodId}`) ?? 0) < students;
-      });
+      };
+      const missing = lessons.filter(isMissing);
+
+      // A register can also become complete without a teacher's save: the class marked away,
+      // or the missing child leaving the class. Close those follow-ups here.
+      const done = lessons.filter((l) => !isMissing(l));
+      if (done.length) {
+        await this.prisma.attendanceException.updateMany({
+          where: {
+            schoolId: school.id,
+            type: ExceptionType.REGISTER_NOT_TAKEN,
+            status: ExceptionStatus.OPEN,
+            date: day,
+            OR: done.map((l) => ({ classId: l.classId, periodId: l.periodId })),
+          },
+          data: { status: ExceptionStatus.RESOLVED, resolvedAt: now, note: 'Register taken' },
+        });
+      }
       if (!missing.length) continue;
       const { count } = await this.prisma.attendanceException.createMany({
         data: missing.map((l) => ({
