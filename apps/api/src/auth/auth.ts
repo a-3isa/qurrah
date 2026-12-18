@@ -13,6 +13,7 @@ import { EmailService } from './email';
 import { ChatGateway } from '../messaging/chat.gateway';
 import { ChatGatewayModule } from '../messaging/chat-gateway.module';
 import { LoginThrottleService } from './login-throttle';
+import { passwordMatches } from './password';
 import { SESSION_DAYS } from './session';
 import { WhatsAppService } from './whatsapp';
 
@@ -128,7 +129,7 @@ export class AuthService {
     const email = login.trim().toLowerCase();
     await this.throttle.check(email, address);
     const user = await this.prisma.user.findFirst({ where: { email, active: true } });
-    const ok = user?.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
+    const ok = await passwordMatches(user?.passwordHash, password);
     if (!user || !ok) {
       await this.throttle.fail(email, address);
       throw new UnauthorizedException('Wrong email or password.');
