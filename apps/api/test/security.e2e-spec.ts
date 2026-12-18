@@ -153,6 +153,24 @@ describe('Sign-in hardening (e2e)', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
 
+  it('counts wrong passwords per address behind a proxy, and ignores the header without TRUST_PROXY', async () => {
+    const wrong = (a: INestApplication, email: string, from: string) =>
+      request(a.getHttpServer()).post('/api/auth/login').set('X-Forwarded-For', from).send({ login: email, password: 'nope' });
+    process.env.TRUST_PROXY = '1';
+    const behind = await startApp();
+    delete process.env.TRUST_PROXY;
+    try {
+      for (let i = 0; i < 10; i++) await wrong(behind, 'proxy@sec.eg', '203.0.113.1').expect(401);
+      await wrong(behind, 'proxy@sec.eg', '203.0.113.1').expect(429);
+      await wrong(behind, 'proxy@sec.eg', '203.0.113.2').expect(401);
+    } finally {
+      await behind.close();
+    }
+    // Without the setting a caller can't pick its own address.
+    for (let i = 0; i < 10; i++) await wrong(app, 'noproxy@sec.eg', '203.0.113.1').expect(401);
+    await wrong(app, 'noproxy@sec.eg', '203.0.113.2').expect(429);
+  });
+
   it('counts wrong passwords across servers, so a guesser cannot spread the tries', async () => {
     const second = await startApp();
     try {

@@ -99,6 +99,7 @@ CREATE DATABASE school_test OWNER school;
 | `PORT` | No | HTTP port (default `3000`) | `3000` |
 | `NODE_ENV` | Production | `production` makes `CORS_ORIGINS`, a long `JWT_SECRET` and `MQTT_HOOK_SECRET` mandatory | `production` |
 | `CORS_ORIGINS` | Production | Comma-separated web origins allowed to call the API; empty in development allows `localhost` | `https://school.example.com` |
+| `TRUST_PROXY` | Behind a proxy | How many proxies stand in front of the API (`1` behind one nginx or load balancer). Without it every sign-in seems to come from the proxy, so a few wrong passwords from anyone lock an account. Never set it when nothing stands in front, or callers can fake their address | `1` |
 | `DISABLE_JOBS` | No | `1` stops the once-a-minute job on this server | `1` |
 | `CHAT_ADAPTER` | No | `postgres` when more than one API server runs, so live chat reaches every server | `postgres` |
 | `SMTP_URL`, `EMAIL_FROM` | No | Email for sign-up and password codes; empty prints them in the log | `smtps://user:pass@smtp.example.com` |
