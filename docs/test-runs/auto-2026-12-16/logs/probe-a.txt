@@ -1,0 +1,37 @@
+FAIL src/devices/rules.spec.ts
+  decidePeriod
+    √ marks present when in the room for the whole lesson (3 ms)
+    √ marks late when first seen after 10 minutes (1 ms)
+    √ marks absent when never heard in the room
+    √ marks absent when in the room for less than 70% of the lesson (1 ms)
+    × gives the strap to the loudest gateway, not a neighbour heard through the wall (2 ms)
+    √ ignores sightings outside the lesson or too quiet (1 ms)
+  confirmsArrival
+    √ needs the strap loud for at least 3 seconds
+    √ ignores quiet sightings from passers-by
+  helpers
+    √ normalises MAC addresses
+    √ merges stored rules over the defaults
+
+  ● decidePeriod › gives the strap to the loudest gateway, not a neighbour heard through the wall
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "ABSENT"
+    Received: "PRESENT"
+
+    [0m [90m 31 |[39m     [90m// Heard by our room at -82 and by the next room at -58 all lesson long.[39m
+     [90m 32 |[39m     [36mconst[39m sights [33m=[39m [[33m...[39mevery([32m'G-204'[39m[33m,[39m [33m-[39m[35m82[39m[33m,[39m [35m0[39m[33m,[39m [35m45[39m)[33m,[39m [33m...[39mevery([32m'G-205'[39m[33m,[39m [33m-[39m[35m58[39m[33m,[39m [35m0[39m[33m,[39m [35m45[39m)][33m;[39m
+    [31m[1m>[22m[39m[90m 33 |[39m     expect(decidePeriod(sights[33m,[39m room[33m,[39m start[33m,[39m end[33m,[39m rules)[33m.[39mstatus)[33m.[39mtoBe([32m'ABSENT'[39m)[33m;[39m
+     [90m    |[39m                                                                  [31m[1m^[22m[39m
+     [90m 34 |[39m     expect(decidePeriod(sights[33m,[39m [36mnew[39m [33mSet[39m([[32m'G-205'[39m])[33m,[39m start[33m,[39m end[33m,[39m rules)[33m.[39mstatus)[33m.[39mtoBe([32m'PRESENT'[39m)[33m;[39m
+     [90m 35 |[39m   })[33m;[39m
+     [90m 36 |[39m[0m
+
+      at Object.<anonymous> (devices/rules.spec.ts:33:66)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 9 passed, 10 total
+Snapshots:   0 total
+Time:        4.569 s, estimated 23 s
+Ran all test suites matching /src\\devices\\rules.spec.ts/i.
