@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AttendanceJobs } from './attendance';
 
-/** The six steps of the minute job, recorded in the order they run. */
+/** The seven steps of the minute job, recorded in the order they run. */
 function make(fail?: string) {
   const ran: string[] = [];
   let release: () => void = () => {};
@@ -17,6 +17,7 @@ function make(fail?: string) {
     { tick: step('evaluator', fail === 'wait') } as never,
     { applyApproved: step('approved'), checkAlerts: step('alerts') } as never,
     { remind: step('trips') } as never,
+    { check: step('reminders') } as never,
   );
   return { jobs, ran, release };
 }
@@ -31,13 +32,13 @@ describe('AttendanceJobs', () => {
   it('runs every step in order', async () => {
     const { jobs, ran } = make();
     await jobs.tick();
-    expect(ran).toEqual(['evaluator', 'absence', 'approved', 'alerts', 'trips', 'flush']);
+    expect(ran).toEqual(['evaluator', 'reminders', 'absence', 'approved', 'alerts', 'trips', 'flush']);
   });
 
   it('runs the later steps when an earlier one fails', async () => {
     const { jobs, ran } = make('absence');
     await jobs.tick();
-    expect(ran).toEqual(['evaluator', 'absence', 'approved', 'alerts', 'trips', 'flush']);
+    expect(ran).toEqual(['evaluator', 'reminders', 'absence', 'approved', 'alerts', 'trips', 'flush']);
   });
 
   it('does not start a minute while the previous one is still running', async () => {
@@ -47,7 +48,7 @@ describe('AttendanceJobs', () => {
     expect(ran).toEqual(['evaluator']);
     release();
     await first;
-    expect(ran).toEqual(['evaluator', 'absence', 'approved', 'alerts', 'trips', 'flush']);
+    expect(ran).toEqual(['evaluator', 'reminders', 'absence', 'approved', 'alerts', 'trips', 'flush']);
     await jobs.tick();
     expect(ran.filter((s) => s === 'evaluator')).toHaveLength(2);
   });

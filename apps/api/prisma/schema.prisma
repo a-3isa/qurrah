@@ -755,6 +755,7 @@ enum ExceptionType {
   LOW_BATTERY
   GATEWAY_OFFLINE // a lesson couldn't be decided automatically; mark it manually
   ABSENT_UNKNOWN // the child didn't come and the parents don't know where they are: someone must call
+  REGISTER_NOT_TAKEN // a manual school's lesson has no full register 10 minutes after it began
 }
 
 enum ExceptionStatus {

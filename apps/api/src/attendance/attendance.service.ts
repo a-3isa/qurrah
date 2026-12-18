@@ -214,10 +214,21 @@ export class AttendanceService {
     // A day with an approved excuse stays excused even if someone marks the child absent.
     await this.excuses.applyApproved(schoolId, { studentIds: marks.map((m) => m.studentId), date });
     await this.clearLessonAlerts(user, schoolId, periodId, date, marks, slot);
+    await this.resolveRegisterReminder(user, schoolId, classId, periodId, date, inClass.size, now);
     await this.audit.log(user, 'attendance.mark', 'attendance', `${classId}:${periodId}:${date}`, {
       marks: marks.map((m) => ({ studentId: m.studentId, status: m.status, reason: m.reason ?? null })),
     } as Prisma.InputJsonValue);
     return this.roster(user, schoolId, classId, periodId, date);
+  }
+
+  /** Student Affairs was told this lesson's register wasn't taken; once every child has a mark, it is. */
+  private async resolveRegisterReminder(user: AuthUser, schoolId: string, classId: string, periodId: string, date: string, students: number, now: Date) {
+    const marked = await this.prisma.attendanceRecord.count({ where: { schoolId, classId, periodId, date: dbDate(date) } });
+    if (marked < students) return;
+    await this.prisma.attendanceException.updateMany({
+      where: { schoolId, type: ExceptionType.REGISTER_NOT_TAKEN, status: ExceptionStatus.OPEN, classId, periodId, date: dbDate(date) },
+      data: { status: ExceptionStatus.RESOLVED, resolvedById: user.id, resolvedAt: now, note: 'Register taken' },
+    });
   }
 
   /**

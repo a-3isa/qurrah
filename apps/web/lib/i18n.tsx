@@ -32,6 +32,8 @@ const moduleAr = (name: string): string => {
 };
 
 const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
+  [/^The register for (.+) with (.+) \(period (\d+)\) hasn’t been taken yet\. Teacher: (.+)\.$/, (_, sub, c, p, t) => `لم يُرصد حضور حصة ${sub} لفصل ${c} (الحصة ${p}) بعد، وهي من حصص ${t}.`],
+  [/^The register for (.+) with (.+) \(period (\d+)\) hasn’t been taken yet\.$/, (_, sub, c, p) => `لم يُرصد حضور حصة ${sub} لفصل ${c} (الحصة ${p}) بعد.`],
   [/^(.+) has no smart band reader\. Please mark (.+) with (.+) \(period (\d+)\) by hand\.$/, (_, room, sub, c, p) => `لا يوجد جهاز قراءة أساور في ${room}. يُرجى تسجيل حضور حصة ${sub} لفصل ${c} (الحصة ${p}) يدويًا.`],
   [/^The smart band reader in (.+) was offline\. Please mark (.+) with (.+) \(period (\d+)\) by hand\.$/, (_, room, sub, c, p) => `كان جهاز قراءة الأساور في ${room} غير متصل. يُرجى تسجيل حضور حصة ${sub} لفصل ${c} (الحصة ${p}) يدويًا.`],
   [/^Smart band reader “(.+?)” in (.+) isn’t reporting\. Please mark lessons there by hand\.$/, (_, g, room) => `جهاز القراءة «${g}» في ${room} غير متصل. يُرجى تسجيل الحضور هناك يدويًا.`],
