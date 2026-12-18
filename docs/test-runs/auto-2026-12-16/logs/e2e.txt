@@ -1,0 +1,490 @@
+PASS test/messaging.e2e-spec.ts (13.849 s)
+  Messaging (e2e)
+    √ keeps one school’s messages from another’s (205 ms)
+    announcements
+      √ reach the parents of the chosen classes only, never a restricted parent (68 ms)
+      √ can be read and counted (27 ms)
+      √ can’t be changed or deleted once sent, and send only once (18 ms)
+      √ lets a teacher write only to their own classes (24 ms)
+      √ stay between the teacher and Student Affairs while a draft (35 ms)
+      √ can carry a photo or PDF, checked by its bytes, and only the parents it reached can open it (52 ms)
+      √ says how many parents it will reach before sending (21 ms)
+    the emergency message
+      √ is for Student Affairs, goes to every parent, and stays pinned until confirmed (52 ms)
+    polls
+      √ take one vote per parent, which they can change (62 ms)
+      √ show results after voting when allowed, and always once closed (54 ms)
+      √ let Student Affairs see who voted for what only when not anonymous (44 ms)
+      √ are checked when created (30 ms)
+    parent–teacher chat
+      √ lets a parent write to their child’s teachers and Student Affairs, not to other teachers (72 ms)
+      √ delivers messages both ways and counts what is unread (106 ms)
+      √ keeps a conversation between its two people, with Student Affairs able to read but not answer (61 ms)
+      √ treats Student Affairs as one inbox that any admin can answer (231 ms)
+      √ lists conversations in the same number of queries however many there are (109 ms)
+      √ checks what is sent (40 ms)
+      √ is closed to a parent the school restricts, and stays closed for replies (56 ms)
+      √ pushes live to whoever is connected, and notifies only those who are not (510 ms)
+      √ turns away a socket without a good login or without the chat feature (75 ms)
+      closes a staff member’s open chat the moment they lose access
+        √ when Student Affairs switches the account off (461 ms)
+        √ when Student Affairs sets a new password (220 ms)
+        √ when they sign out of all devices (146 ms)
+        √ when they reset a forgotten password (219 ms)
+    meetings
+      √ lets a teacher offer meeting times, cut into slots (73 ms)
+      √ offers a parent only the free times of their child’s teachers (15 ms)
+      √ books a slot once, with a note, and tells the teacher (76 ms)
+      √ gives a time to only one of two parents who ask together (46 ms)
+      √ lets a parent cancel until two hours before, and the teacher at any time (36 ms)
+      √ tells parents when a teacher removes a whole window (61 ms)
+    office hours
+      √ are set in school settings and must end after they start (34 ms)
+    the plan and the module switch
+      √ Essentials has announcements but not chat, polls or meetings (182 ms)
+      √ switching chat off closes the chat but not the announcements (110 ms)
+      √ switching the module off closes everything (48 ms)
+
+PASS test/academics.e2e-spec.ts (5.41 s)
+  Academics (e2e)
+    the gradebook picker
+      √ lists the pairs a teacher teaches, and the class teacher’s other subjects read-only (29 ms)
+    assessments
+      √ lets a teacher create one for their class and subject, in the right term (56 ms)
+      √ refuses another subject, another class, a date outside every year, and the social worker (34 ms)
+      √ asks for a time on exams only (19 ms)
+      √ lists only what a teacher may see (27 ms)
+    marks
+      √ keeps scores within the maximum and to two decimals, and excuses only absences (38 ms)
+      √ saves a whole class at once and reads it back (49 ms)
+      √ records an absence, excused or not, and blanks a cell (65 ms)
+      √ does not let a teacher publish before entering anything, nor the class teacher write other subjects (33 ms)
+    what parents see
+      √ shows nothing until the teacher publishes (24 ms)
+      √ lets only the people who teach the pair publish, and tells the unrestricted parents once (32 ms)
+      √ shows the published mark with its percentage, band and trend (27 ms)
+      √ counts only published assessments in the percentage (32 ms)
+      √ hides a child from a restricted parent and from another family (21 ms)
+    the gradebook
+      √ works the term percentage and band for each student: weights, and an excused absence left out (14 ms)
+      √ shows a teacher only their own subject, and the class teacher everything (51 ms)
+      √ uses the school’s own bands once it sets them, and the defaults again after a reset (74 ms)
+    changing and deleting
+      √ will not lower the maximum below a score, nor move the date out of the year (45 ms)
+      √ keeps published marks from being deleted until Student Affairs unpublishes them (43 ms)
+      √ is invisible to another school (10 ms)
+    the exam timetable
+      √ schedules exams and refuses a class or a room that is already busy (61 ms)
+      √ lists them by date and time for the whole school or one year group (28 ms)
+      √ moves an exam without clashing with itself, and shows parents the upcoming ones (35 ms)
+    report cards
+      √ is prepared by the class teacher or Student Affairs, once for each student (33 ms)
+      √ lists a draft with its live percentage and what is still missing (59 ms)
+      √ takes each comment from the person it belongs to (458 ms)
+      √ builds the card from published marks, comments, the class teacher and the days at school (100 ms)
+      √ carries a subject’s Arabic name to the picker, the card, the grades and the exams (110 ms)
+      √ is published by Student Affairs, which freezes it and tells the parents (91 ms)
+      √ shows the parent the published card, which a later change to a mark leaves alone (58 ms)
+      √ can’t be commented on while published; unpublishing hides it from the parent until it is published again (177 ms)
+    the switches
+      √ turns report cards off on their own: the routes close, the gradebook stays open (61 ms)
+      √ closes everything when Academics is off (52 ms)
+
+PASS test/trips.e2e-spec.ts
+  Activities: trips and permission slips (e2e)
+    creating a trip
+      √ is a draft that only Student Affairs makes, with its classes, leader, fee and periods (172 ms)
+      √ refuses a closed day, bad times, half a period range, a deadline in the past or after departure, and strangers’ classes (76 ms)
+      √ is invisible to parents while it is a draft, and to another school (27 ms)
+    permission slips
+      √ opening the trip asks the parents of its classes, and nobody else, not even a restricted parent (35 ms)
+      √ records the answer with the typed name, audits it, and tells the other parent (26 ms)
+      √ lets either parent change the answer, and the latest one stands (27 ms)
+      √ asks for a real name, and refuses a restricted parent, a stranger’s child and a class that isn’t going (46 ms)
+      √ closes the answers at the deadline (22 ms)
+      √ shows Student Affairs, the leader and the teachers of the classes who has answered, and no one else (87 ms)
+      √ marks a fee paid by hand, only for students with permission (37 ms)
+      √ tells the parents who answered when the day or the fee changes, and no one else (40 ms)
+    the day of the trip
+      √ writes On a trip into the registers for the students with permission, in the trip’s periods only (51 ms)
+      √ takes the headcount only on the day, by Student Affairs or the leader, and only for students going (43 ms)
+      √ cancelling removes exactly the records the trip wrote, and tells the parents (40 ms)
+    the reminder
+      √ goes once, to the parents who have not answered, a day before the deadline (66 ms)
+      √ is run by the minute tick, and skipped when trips are switched off for the school (128 ms)
+    the list
+      √ counts the students of every trip with one query, however many trips there are (23 ms)
+    which lessons a trip takes
+      √ takes the lessons its times overlap when no periods are given (67 ms)
+      √ takes no lesson when it leaves after school (62 ms)
+      √ keeps a Present or Late mark a teacher saved before it closed, also after cancelling (65 ms)
+    switching off
+      √ turns off trips with the feature while clubs go on working (45 ms)
+
+PASS test/subjects.e2e-spec.ts
+  Subjects, year groups and their teachers (e2e)
+    creating and fixing a subject
+      √ is created with an English name and, optionally, an Arabic one (29 ms)
+      √ is created by Student Affairs only, and not twice with the same name (230 ms)
+      √ can be renamed and given its Arabic name afterwards; an empty Arabic name clears it (45 ms)
+      √ can be deleted while no lesson or mark uses it, which takes it out of its year groups and classes too (103 ms)
+    what a year group studies
+      √ gives every class of the year group the subject, with nobody teaching it yet, and no other class (125 ms)
+      √ lists what each year group studies, and counts lessons a week only when told (67 ms)
+      √ is set by Student Affairs, for this school’s year groups and subjects only (29 ms)
+      √ gives a new class its year group’s subjects, and a class that moves year group the new ones (91 ms)
+    who teaches a subject in a class
+      √ is chosen by the school for the whole subject, before any lesson is placed, and the teacher can then mark it (110 ms)
+      √ can be a different teacher in each class of the same year group (22 ms)
+      √ is refused for a subject the class doesn’t have, and for anyone who isn’t an active teacher here (45 ms)
+      √ is for Student Affairs only, and only within the school (16 ms)
+    placing a lesson
+      √ is only for a subject the class has (171 ms)
+      √ takes the subject’s teacher: the school assigns subjects to teachers, and the lessons follow (88 ms)
+      √ can’t name a different teacher: the teacher is changed for the whole subject (36 ms)
+      √ needs a teacher for a subject that has none yet, and that teacher then takes all of its lessons (50 ms)
+      √ moving the subject to another teacher moves its lessons, and the new teacher takes over its marks (34 ms)
+      √ refuses a teacher who would be in two classes at once, and changes nothing (67 ms)
+      √ can take the teacher off a subject, which takes them off its lessons (17 ms)
+    a teacher’s profile
+      √ shows each class and subject the school gave them with the lessons placed so far, and the classes they lead (23 ms)
+      √ lists a subject given to them but not yet in the timetable, with no lessons (22 ms)
+      √ is the teacher’s own to read, and Student Affairs’ to read for anyone (20 ms)
+      √ has no teaching for other staff, and can’t be read across schools or for someone who isn’t staff (16 ms)
+    reading a subject, and keeping one that is in use
+      √ lists each subject with how many year groups and classes use it (13 ms)
+      √ shows where one subject is used: its year groups, its classes with teachers and lessons, and its marks (26 ms)
+      √ is kept while a lesson or a mark uses it (11 ms)
+    taking a subject out of a year group
+      √ is refused while one of its classes has lessons or marks in it, and otherwise removes it from the classes (49 ms)
+
+PASS test/core.e2e-spec.ts
+  Phase 1 core (e2e)
+    √ rejects requests without a login (6 ms)
+    √ lets the owner create a school on a plan (171 ms)
+    √ switches built modules on and off, and refuses the ones that are not built yet (44 ms)
+    √ keeps module switching away from school admins (11 ms)
+    √ allows automatic attendance only when the feature is on (35 ms)
+    √ sets up grades, classes, rooms, subjects and periods (264 ms)
+    √ builds a timetable and explains clashes (235 ms)
+    √ finds the lesson happening in a room right now (13 ms)
+    √ manages students, who always have a parent or guardian (394 ms)
+    √ records who a new student is, and checks the national number (365 ms)
+    √ keeps each school’s data separate (182 ms)
+    √ limits writes by role and records an audit trail (143 ms)
+    √ compresses replies for clients that accept it (9 ms)
+    √ validates input (37 ms)
+
+PASS test/activities.e2e-spec.ts
+  Activities: clubs (e2e)
+    creating a club
+      √ is for Student Affairs, with a supervisor, a room and the year groups that may join (28 ms)
+      √ refuses what makes no sense (68 ms)
+      √ takes a fee only while paid clubs are switched on (31 ms)
+      √ lists the clubs of the year with their places, to every member of staff (21 ms)
+    joining
+      √ gives the last place to one of two parents racing for it, and the waitlist to the other (199 ms)
+      √ promotes the first on the waitlist when the enrolled child leaves, and tells that family (29 ms)
+      √ lets a child who left join again, and shows a waitlist position and places in the parent’s list (28 ms)
+      √ refuses a year group the club isn’t open to, a second join, closed sign-up, and a restricted parent (99 ms)
+      √ shows the clubs open to a child’s year group only, hides the fee while paid clubs are off, and warns about a clash (75 ms)
+    running a club
+      √ shows the roster to Student Affairs and to the supervisor only, with the waitlist in order and the parents’ phones (16 ms)
+      √ lets Student Affairs add a student over capacity, audited, and move a waitlisted one up (25 ms)
+      √ refuses fewer places than students enrolled, and lets a bigger club take people off the waitlist (44 ms)
+      √ withdraws a student on behalf of the family and promotes the next (21 ms)
+      √ marks a fee paid by hand, for enrolled students of a club that has one (72 ms)
+      √ takes attendance on a day the club meets, not on one it doesn’t, nor on a closed or future day (75 ms)
+      √ closes a day for the club when the school is closed (15 ms)
+    clubs as an audience, archiving and other schools
+      √ reaches the members of a club with an announcement, and refuses an unknown club (37 ms)
+      √ archives a club: everyone is withdrawn without a word, and it leaves the lists (20 ms)
+      √ is invisible to another school (16 ms)
+      √ is switched off with the module (40 ms)
+
+PASS test/excuses.e2e-spec.ts
+  Excuses and the “didn’t come” check (e2e)
+    the question
+      √ asks the parents of a child who didn’t come, once, instead of just telling them (293 ms)
+      √ does not ask about a child whose parent already sent an excuse for today (87 ms)
+    answering
+      √ Yes from either parent stops the clock; nobody is alerted (15 ms)
+      √ No sets off the urgent alert at once, with the parents’ numbers, and tells the admins (26 ms)
+      √ no answer within 15 minutes sets it off too, and only once (22 ms)
+      √ a late “Yes” after the alert is noted on it, and the alert stays for staff (10 ms)
+      √ the alert closes by itself when the child turns up, and the parent is told (42 ms)
+      √ staff can still resolve an alert with a note (10 ms)
+      √ can’t be answered for a day nobody asked about, or for another family’s child (13 ms)
+    sending an excuse
+      √ lists nothing for a parent who sent none, and only their own child’s (12 ms)
+      √ takes a reason, a note and a photo, and tells the school (31 ms)
+      √ the day shows the parent the excuse and its state (13 ms)
+      √ refuses a second excuse over the same days while one is waiting (10 ms)
+      √ enforces the 7-day window, the 30-day horizon, the order and the reason (46 ms)
+      √ takes a planned absence ahead of time (14 ms)
+      √ refuses an attachment that isn’t a photo or a PDF (7 ms)
+      √ is only for a parent’s own, unrestricted child (45 ms)
+      √ is not for staff or strangers (6 ms)
+    the school’s decision
+      √ lists excuses for Student Affairs only, with who sent them, and opens the attachment (24 ms)
+      √ a rejection needs a reason; the absence stays absent and shows as rejected (70 ms)
+      √ after a rejection the parent can send another (18 ms)
+      √ an approval excuses the absent lessons on those days and tells the parents (46 ms)
+      √ an absence marked later on an excused day is excused too (49 ms)
+      √ the job excuses an absence that is recorded after the approval (9 ms)
+      √ can’t send another excuse over days that are already excused (15 ms)
+    the student’s profile
+      √ lists each absent day with its state: no excuse, pending, rejected, excused (65 ms)
+      √ shows the register where each child’s excuse stands (30 ms)
+      √ lists excuses for upcoming days (12 ms)
+      √ is for school-wide staff only (13 ms)
+      √ is closed when the school’s attendance module is off (41 ms)
+
+PASS test/behaviour.e2e-spec.ts
+  Behaviour (e2e)
+    who writes what
+      √ lets a teacher praise a student they teach, and tells the parent (59 ms)
+      √ refuses a teacher a student they don’t teach, and an incident (19 ms)
+      √ lets Student Affairs and the social worker write about anyone (35 ms)
+      √ keeps parents out of the staff screens (13 ms)
+    incidents
+      √ are kept from parents until Student Affairs shares them, and the parent is told once (116 ms)
+      √ need a serious level, and only they have one (49 ms)
+    merit points
+      √ are limited to a range for each kind (78 ms)
+      √ show in the parent’s totals, and vanish with the feature (81 ms)
+    what a note must be
+      √ has a category that fits its kind, some text, and a sensible date (52 ms)
+      √ offers a teacher their own students to write about, and Student Affairs everyone (19 ms)
+      √ lists the fixed categories for the screens (5 ms)
+    who sees what
+      √ shows a teacher only the notes about students they teach (33 ms)
+      √ filters by student, kind and day (28 ms)
+      √ keeps a restricted parent out entirely (21 ms)
+      √ lets a parent mark a note read, and staff see that (49 ms)
+    changing and withdrawing
+      √ lets the author change a note for a day, then only Student Affairs (36 ms)
+      √ lets only the author or Student Affairs change a note (35 ms)
+      √ takes a withdrawn note away from parents, the totals and the staff list (61 ms)
+      √ leaves a trail in the audit log (9 ms)
+    the class summary
+      √ counts notes and points for each student this year, for the teacher’s own classes (26 ms)
+      √ can be narrowed to one student for their page, and a teacher gets nothing for a student they do not teach (28 ms)
+    the module switch
+      √ closes everything when Behaviour is off, and is absent from the Essentials plan (214 ms)
+      √ keeps one school’s notes from another’s (184 ms)
+
+PASS test/automatic.e2e-spec.ts
+  Automatic attendance (e2e)
+    √ registers gateways (owner) and claims them (school) (139 ms)
+    √ assigns straps to students (56 ms)
+    √ rejects gateways with the wrong secret (5 ms)
+    √ gives a gateway a new secret and retires the old one (24 ms)
+    √ confirms arrivals at the gate and tells the parent (35 ms)
+    √ stores a report in the same number of queries however many straps it heard (54 ms)
+    √ decides the lesson from room sightings, loudest gateway wins (254 ms)
+    √ raises exceptions for the dashboard (13 ms)
+    √ spots a child who went out through the gate and tells parent and admin (64 ms)
+    √ flags low strap batteries once (69 ms)
+    √ keeps readings for a week and then removes them (33 ms)
+    √ leaves exceptions to the school office, not teachers (28 ms)
+    √ validates detection rules (13 ms)
+    the MQTT broker’s login and topic checks
+      √ lets a gateway in and keeps it to its own topics (16 ms)
+      √ answers only a broker that knows the hook secret (14 ms)
+      √ without a secret, allows hooks while developing and denies them in production (9 ms)
+      √ knows the API’s own broker account only when both its name and password are set (17 ms)
+
+PASS test/events.e2e-spec.ts
+  Activities: events, photos and the calendar (e2e)
+    events
+      √ are made by Student Affairs for an audience, and stay private until published (102 ms)
+      √ refuse an end before the start, a missing audience and a stranger’s class (39 ms)
+      √ tell each parent in the audience once when published, and not the restricted parent or other classes (46 ms)
+      √ open to the parents in the audience with their photos, and to no one else (26 ms)
+    photos
+      √ take JPEG, PNG and WebP up to 2 MB, and refuse a PDF by its bytes (48 ms)
+      √ stop at 30 for an event (350 ms)
+      √ are served privately to staff and to parents in the audience, and 404 to a parent outside it (42 ms)
+      √ can be deleted one by one, with the event, by Student Affairs only (24 ms)
+    the parent’s calendar
+      √ merges events, a child’s trip, an exam, a holiday and the club’s sessions into one dated list (141 ms)
+      √ decides which events are for the parent without a query for each event (18 ms)
+      √ can be narrowed to one child, and refuses a child who is not theirs or a parent who is restricted (40 ms)
+      √ shows the mid-year break once for its days, and holds to about three months (46 ms)
+      √ shows a club from the day the child joined, not before (24 ms)
+      √ goes on working with trips and events switched off, minus those kinds (38 ms)
+    deleting and other schools
+      √ removes an event with its photos, and is invisible to another school (31 ms)
+
+PASS test/no-straps.e2e-spec.ts
+  School without straps or live location (e2e)
+    subscription state
+      √ ESSENTIALS plan starts with straps off and manual attendance (194 ms)
+      √ SMART plan starts with straps off and manual attendance (162 ms)
+      √ COMPLETE plan starts with straps off and manual attendance (174 ms)
+      √ lets the school admin NOT switch automatic attendance on, by either route (10 ms)
+      √ does not let a teacher or parent try either (8 ms)
+    live location is closed
+      √ refuses the staff location map and a student’s day of visits (13 ms)
+      √ shows a parent no place for the child, even after consent and with leaked strap data (45 ms)
+    manual attendance still works
+      √ teacher marks without a reason and the parent sees it (87 ms)
+      √ the evaluator never touches this school (41 ms)
+    device management is not usable without the subscription
+      √ admin cannot register straps (6 ms)
+      √ admin cannot claim a gateway (9 ms)
+      √ admin cannot change or even read detection rules, gateways and straps (27 ms)
+    the Excel import
+      √ has no Strap column in the template (54 ms)
+      √ refuses a strap in a row, and imports the same row without one (58 ms)
+    login is slowed down for someone guessing
+      √ answers 429 after ten wrong passwords for one account from one address (63 ms)
+    a gateway that reaches the API anyway does nothing
+      √ stores no readings, no arrival, no automatic record and sends no “arrived” message (21 ms)
+    buying it later, and stopping
+      √ owner switches it on: map and devices open; off: they close and open follow-ups are closed (58 ms)
+
+PASS test/attendance.e2e-spec.ts
+  Manual attendance (e2e)
+    √ lists a teacher’s lessons for today (18 ms)
+    √ lets the class’s teacher mark today and nobody else (88 ms)
+    √ rejects students from another class and future days (25 ms)
+    √ leaves past days to admins (48 ms)
+    √ sends one absence notice to the parent of an absent child (198 ms)
+    √ shows a parent their own child’s day only (16 ms)
+    √ gives a parent the whole day, lessons to come included (20 ms)
+    √ marks a class away so nobody is flagged absent (30 ms)
+    √ needs a reason for manual marks when attendance is automatic (128 ms)
+    √ is unavailable when the school’s attendance module is off (43 ms)
+    √ keeps a student’s history (16 ms)
+    √ opens a register on a day without school read-only, saying why (72 ms)
+    √ leaves marking a class away on a past day to admins (49 ms)
+    √ stops a deactivated account at once, even with a token it already has (25 ms)
+
+[31m[Nest] 6628  - [39m12/16/2026, 9:23:12 AM [31m  ERROR[39m [38;5;3m[Notifications] [39m[31mpush failed, will retry: network down[39m
+PASS test/push.e2e-spec.ts
+  Push notifications (e2e)
+    registering a phone
+      √ remembers it with its language, and updates it when the app registers again (24 ms)
+      √ is for parents, and checks what it is given (30 ms)
+      √ moves with the phone, so it never rings for the parent before (12 ms)
+      √ keeps the latest few phones for one parent (23 ms)
+      √ can forget a phone when the parent signs out (22 ms)
+    sending
+      √ words each push in the language of the phone, titled with the school’s name (31 ms)
+      √ agrees with the child’s gender in Arabic (22 ms)
+      √ falls back to the server’s English for a type it has no wording for (14 ms)
+      √ sends nothing for staff or for a parent without a phone, and still marks them sent (11 ms)
+      √ forgets a phone that no longer has the app, and doesn’t keep trying (17 ms)
+      √ is done when it reached one of two phones, even if the other is gone (22 ms)
+      √ tries again when delivery fails for now, and gives up after a day (28 ms)
+      √ keeps them for the next round when Firebase can’t be reached (18 ms)
+      √ only logs, and marks them sent, when Firebase isn’t set up (15 ms)
+      √ leaves the app’s own list as it was (9 ms)
+
+PASS test/security.e2e-spec.ts
+  Sign-in hardening (e2e)
+    √ keeps staff and the platform owner signed in for 7 days, and parents for 30 (333 ms)
+    √ signs a person out of every device (245 ms)
+    √ signs a member of staff out everywhere when Student Affairs changes their password (340 ms)
+    √ signs a person out everywhere when they reset a forgotten password (172 ms)
+    √ ends every sign-in at once, the one asking included, with no wait for the next second (325 ms)
+    √ ends a sign-in made a moment before a password reset, and keeps the one the reset gives (164 ms)
+    √ refuses a staff sign-in older than 7 days whatever expiry it carries, and a parent’s older than 30 (190 ms)
+    √ stops a parent’s phones ringing when they sign out of all devices, or reset their password (252 ms)
+    √ lets only the dashboard and the parent app’s own origins call the API from a browser (78 ms)
+    √ applies the same origin rule to live chat connections (7 ms)
+    √ sends the usual protective headers, and still lets the dashboard load crests and photos (3 ms)
+    √ counts wrong passwords across servers, so a guesser cannot spread the tries (150 ms)
+
+(node:6628) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 listening listeners added to [Server]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:6628) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 error listeners added to [Server]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(node:6628) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 close listeners added to [Server]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+PASS test/parent-signup.e2e-spec.ts
+  Parents sign up in the app (e2e)
+    √ registers a parent by email; the mobile is optional (32 ms)
+    √ answers the same for an email the school didn’t register, and sends nothing (20 ms)
+    √ signs a parent up: email code, then a WhatsApp code to their mobile, then a password (239 ms)
+    √ refuses a mobile another account already uses (25 ms)
+    √ signs in with email only, not the mobile number (78 ms)
+    √ tells a parent who already signed up to sign in instead (6 ms)
+    √ lets a parent change their mobile with a WhatsApp code, and tells the school (151 ms)
+    √ resets a forgotten password with an emailed code (346 ms)
+    √ counts every guess, even when many arrive at once (215 ms)
+    √ limits how many codes one email can ask for (41 ms)
+
+PASS test/structure.e2e-spec.ts
+  Egyptian school structure (e2e)
+    √ sets up the Egyptian grades for the stages the school has (44 ms)
+    √ keeps a class’s section, system, boys or girls, stream and capacity (80 ms)
+    √ knows the school year: terms, the mid-year break and holidays (147 ms)
+    √ keeps the school’s crest (194 ms)
+    √ never sends the crest’s bytes with the school’s details (108 ms)
+    √ addresses staff by their title (110 ms)
+    √ has a social worker who follows up absences (76 ms)
+
+PASS test/lesson-live.e2e-spec.ts
+  The lesson happening now (e2e)
+    √ opens on the teacher’s lesson right now (40 ms)
+    √ shows the teacher who is in the room and where the others are (83 ms)
+    √ tells the parents of a child at school but not in the lesson, once (195 ms)
+    √ does not read the readings again of children already in the lesson or already reported (35 ms)
+    √ lets the teacher mark a child present, which tells the parents again (81 ms)
+
+PASS test/timetable-copy.e2e-spec.ts
+  Copying a class’s timetable (e2e)
+    √ copies the week with the new class’s own teachers and classroom, and a free lab of the same kind (37 ms)
+    √ copies a subject that has no teacher in the new class yet, and says which ones (28 ms)
+    √ fills only the empty periods unless told to replace, and says what was already there (39 ms)
+    √ leaves out a lesson whose teacher is already teaching another class then (34 ms)
+    √ needs no classroom when the first class has lessons only in shared rooms, and takes the free lab (35 ms)
+    √ refuses the same class, another year group, a missing classroom, an empty week and strangers (39 ms)
+
+PASS test/locations.e2e-spec.ts
+  Where students are (e2e)
+    √ shows where each student is now, by the loudest gateway (133 ms)
+    √ tells a parent who agreed to tracking where their child is now, only with straps (140 ms)
+    √ stops worrying about children not heard once school is over (10 ms)
+    √ gives a student’s day as visits, place by place (45 ms)
+    √ is for school staff only (17 ms)
+
+PASS test/import.e2e-spec.ts
+  Excel import (e2e)
+    √ serves a template (30 ms)
+    √ previews and reports every problem without writing anything (44 ms)
+    √ imports students, parents and straps, and updates on a second run (166 ms)
+    √ takes a guardian when a child has no mother or father at the school (103 ms)
+    √ rejects files that aren’t spreadsheets or lack the columns (83 ms)
+
+PASS test/chat-cluster.e2e-spec.ts
+  Live chat across servers (e2e)
+    √ has each server hear of the other within moments of starting, not at the next heartbeat (1 ms)
+    √ delivers a message sent through one server to a phone connected to the other (681 ms)
+
+PASS test/plan-features.e2e-spec.ts
+  Plan features (e2e)
+    √ gives Essentials and Smart announcements only, and Complete the full Messaging (624 ms)
+    √ lists, and switches on, only the modules that are built (419 ms)
+    √ lets only the platform owner switch a subscription feature (222 ms)
+    √ applies the new plan’s features when the plan changes, and keeps the school’s own choices (270 ms)
+    √ answers a missing subscription feature with a plain message (195 ms)
+
+PASS test/setup-progress.e2e-spec.ts
+  School set-up progress (e2e)
+    √ starts at nothing for a new school, apart from the teacher just added (118 ms)
+    √ counts each step as it is done, and who still teaches nothing (204 ms)
+    √ counts only this school (13 ms)
+    √ is for Student Affairs only (5 ms)
+    √ no longer counts a teacher who has been deactivated (15 ms)
+
+PASS test/chat-discovery.e2e-spec.ts
+  Chat servers finding each other (e2e)
+    √ lets every newly started server hear of the running one within moments (2392 ms)
+
+Test Suites: 24 passed, 24 total
+Tests:       345 passed, 345 total
+Snapshots:   0 total
+Time:        96.53 s
+Ran all test suites.

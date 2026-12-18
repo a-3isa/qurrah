@@ -1,0 +1,8 @@
+!reset
+!quit
+!reset
+!reset
+!reset
+!reset
+show
+!quit

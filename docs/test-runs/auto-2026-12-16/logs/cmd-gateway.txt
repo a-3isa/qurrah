@@ -1,0 +1,54 @@
+!reset
+!wifi
+set serial DEMO-GATE-A
+set secret <redacted>
+set mqttHost 192.168.1.10
+set mqttPort 1883
+set mqttTls off
+save
+show
+reboot
+!reset
+!reset
+!wifi
+set serial LIVE-GATE-A
+set secret <redacted key>
+set mqttHost 192.168.1.10
+set mqttPort 1883
+set mqttTls off
+set minRssi -95
+save
+show
+reboot
+set secret wrong
+save
+reboot
+set secret <redacted key>
+save
+reboot
+set serial LIVE-R204
+set secret <redacted key>
+save
+reboot
+set mqttHost 192.0.2.1
+save
+reboot
+set mqttHost 192.168.1.10
+save
+!reset
+set serial LIVE-GATE-A
+set secret <redacted key>
+save
+reboot
+!quit
+show
+set mqttTls off
+save
+reboot
+set ssid
+set pass
+set secret
+save
+show
+reboot
+!quit
