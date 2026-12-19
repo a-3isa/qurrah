@@ -8,6 +8,9 @@ import { allowedOrigins } from './common/cors';
 import { SocketAdapter } from './messaging/socket-adapter';
 
 export function configureApp(app: INestApplication) {
+  // Behind a reverse proxy every request comes from the proxy: trust its forwarded address, or all callers share one.
+  const proxies = process.env.TRUST_PROXY;
+  if (proxies) app.getHttpAdapter().getInstance().set('trust proxy', /^\d+$/.test(proxies) ? Number(proxies) : proxies);
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   // Crests and photos are fetched by the dashboard from another origin, so they stay readable cross-origin.

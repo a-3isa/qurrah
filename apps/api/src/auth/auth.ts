@@ -13,6 +13,7 @@ import { EmailService } from './email';
 import { ChatGateway } from '../messaging/chat.gateway';
 import { ChatGatewayModule } from '../messaging/chat-gateway.module';
 import { LoginThrottleService } from './login-throttle';
+import { passwordMatches } from './password';
 import { SESSION_DAYS } from './session';
 import { WhatsAppService } from './whatsapp';
 
@@ -85,6 +86,8 @@ export const hashPassword = (plain: string) => bcrypt.hash(plain, 10);
 const CODE_TTL_MS = 15 * 60_000;
 const MAX_ATTEMPTS = 5;
 const MAX_CODES_PER_HOUR = 5;
+/** A sign-up ticket lasts half an hour from step 2, however often it is resent. */
+const TICKET_SECONDS = 30 * 60;
 // No fallback: a known default would let anyone sign their own tokens on a server started without one.
 const SECRET = () => {
   const secret = process.env.JWT_SECRET;
@@ -128,7 +131,7 @@ export class AuthService {
     const email = login.trim().toLowerCase();
     await this.throttle.check(email, address);
     const user = await this.prisma.user.findFirst({ where: { email, active: true } });
-    const ok = user?.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
+    const ok = await passwordMatches(user?.passwordHash, password);
     if (!user || !ok) {
       await this.throttle.fail(email, address);
       throw new UnauthorizedException('Wrong email or password.');
@@ -140,6 +143,8 @@ export class AuthService {
   // ---- codes ----------------------------------------------------------------
 
   private async limit(target: string, purpose: CodePurpose) {
+    // The hour the limit counts; older rows are only clutter, and public routes write one for any email.
+    await this.prisma.verificationCode.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 3600_000) } } });
     const recent = await this.prisma.verificationCode.count({ where: { target, purpose, createdAt: { gt: new Date(Date.now() - 3600_000) } } });
     if (recent >= MAX_CODES_PER_HOUR) throw new HttpException('Too many codes. Try again in an hour.', HttpStatus.TOO_MANY_REQUESTS);
   }
@@ -253,11 +258,11 @@ export class AuthService {
     await this.phoneFree(phone, user.id);
     await this.sendPhoneCode(phone);
     await this.spendCode(codeId);
-    const ticket = await this.jwt.signAsync({ sub: user.id, phone }, { secret: TICKET_SECRET(), expiresIn: '30m' });
+    const ticket = await this.jwt.signAsync({ sub: user.id, phone, started: Math.floor(Date.now() / 1000) }, { secret: TICKET_SECRET(), expiresIn: TICKET_SECONDS });
     return { ticket, sentTo: phone, expiresInSeconds: CODE_TTL_MS / 1000 };
   }
 
-  private async readTicket(ticket: string): Promise<{ sub: string; phone: string }> {
+  private async readTicket(ticket: string): Promise<{ sub: string; phone: string; iat: number; started?: number }> {
     try {
       return await this.jwt.verifyAsync(ticket, { secret: TICKET_SECRET() });
     } catch {
@@ -268,11 +273,18 @@ export class AuthService {
   /** Step 2 again: the WhatsApp code didn't arrive, or the number was wrong. */
   async resendSignupPhone(ticket: string, phone: string) {
     const claim = await this.readTicket(ticket);
+    // A resend keeps the deadline of step 2, so a ticket can't renew itself. A ticket made before this existed started when it was issued.
+    const started = claim.started ?? claim.iat;
+    const left = started + TICKET_SECONDS - Math.floor(Date.now() / 1000);
+    if (left <= 0) throw new UnauthorizedException('Sign-up took too long. Start again.');
     const user = await this.prisma.user.findUnique({ where: { id: claim.sub } });
     if (!user?.active || user.passwordHash) throw new UnauthorizedException('Sign-up took too long. Start again.');
+    // Counted on the server, per parent: a ticket can be sent again as it is, so it can't hold the count itself.
+    await this.limit(`resend:${user.id}`, CodePurpose.PHONE);
+    await this.nothingSent(`resend:${user.id}`, CodePurpose.PHONE);
     await this.phoneFree(phone, user.id);
     await this.sendPhoneCode(phone);
-    const next = await this.jwt.signAsync({ sub: user.id, phone }, { secret: TICKET_SECRET(), expiresIn: '30m' });
+    const next = await this.jwt.signAsync({ sub: user.id, phone, started }, { secret: TICKET_SECRET(), expiresIn: left });
     return { ticket: next, sentTo: phone, expiresInSeconds: CODE_TTL_MS / 1000 };
   }
 

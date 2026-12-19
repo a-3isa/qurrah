@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Client, login, ownerClient, startApp, KID, kid } from './helpers';
@@ -82,6 +83,32 @@ describe('Parents sign up in the app (e2e)', () => {
     await parent.get('/api/school/logo').expect(404);
   });
 
+  it('keeps the first deadline however many times a ticket is resent', async () => {
+    await admin.post('/api/students', { ...(await kid(admin)), code: 'S9', firstName: 'Omar', lastName: 'Resend', parent: { relation: 'GUARDIAN', name: 'Resender', email: 'resend@x.eg' } }).expect(201);
+    await http().post('/api/auth/signup').send({ email: 'resend@x.eg' }).expect(201);
+    const first = await http().post('/api/auth/signup/phone').send({ email: 'resend@x.eg', emailCode: emailCode('resend@x.eg')!, phone: '+201600001000' }).expect(201);
+    const exp = (t: string) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString()).exp as number;
+    const next = await http().post('/api/auth/signup/resend').send({ ticket: first.body.ticket, phone: '+201600001001' }).expect(201);
+    expect(Math.abs(exp(next.body.ticket) - exp(first.body.ticket))).toBeLessThanOrEqual(2);
+    // A resend never lives past half an hour from when step 2 began, whatever the ticket it came from says.
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: 'resend@x.eg' } });
+    const started = Math.floor(Date.now() / 1000) - 25 * 60;
+    const old = await app.get(JwtService).signAsync({ sub: user.id, phone: '+201600001000', started }, { secret: 'test-secret:signup-ticket', expiresIn: '1h' });
+    const renewed = await http().post('/api/auth/signup/resend').send({ ticket: old, phone: '+201600001002' }).expect(201);
+    expect(Math.abs(exp(renewed.body.ticket) - (started + 30 * 60))).toBeLessThanOrEqual(2);
+    const late = await app.get(JwtService).signAsync({ sub: user.id, phone: '+201600001000', started: started - 10 * 60 }, { secret: 'test-secret:signup-ticket', expiresIn: '1h' });
+    await http().post('/api/auth/signup/resend').send({ ticket: late, phone: '+201600001003' }).expect(401);
+  });
+
+  it('stops texting new numbers after five resends, even with the same ticket sent again', async () => {
+    await admin.post('/api/students', { ...(await kid(admin)), code: 'S10', firstName: 'Laila', lastName: 'Resend', parent: { relation: 'GUARDIAN', name: 'Repeater', email: 'repeat@x.eg' } }).expect(201);
+    await http().post('/api/auth/signup').send({ email: 'repeat@x.eg' }).expect(201);
+    const first = await http().post('/api/auth/signup/phone').send({ email: 'repeat@x.eg', emailCode: emailCode('repeat@x.eg')!, phone: '+201600002000' }).expect(201);
+    for (let i = 1; i <= 5; i++) await http().post('/api/auth/signup/resend').send({ ticket: first.body.ticket, phone: `+20160000200${i}` }).expect(201);
+    const sixth = await http().post('/api/auth/signup/resend').send({ ticket: first.body.ticket, phone: '+201600002006' }).expect(429);
+    expect(sixth.body.message).toBe('Too many codes. Try again in an hour.');
+  });
+
   it('refuses a mobile another account already uses', async () => {
     await admin.post(`/api/students/${studentId}/guardians`, { relation: 'FATHER', name: 'Amr', email: 'amr@x.eg' }).expect(201);
     await http().post('/api/auth/signup').send({ email: 'amr@x.eg' }).expect(201);
@@ -152,5 +179,13 @@ describe('Parents sign up in the app (e2e)', () => {
     for (let i = 0; i < 4; i++) await http().post('/api/auth/password/forgot').send({ email: 'admin@signup.eg' }).expect(201);
     await http().post('/api/auth/password/forgot').send({ email: 'admin@signup.eg' }).expect(429);
     await http().post('/api/auth/signup').send({ email: 'not-an-email' }).expect(400);
+  });
+
+  it('forgets codes older than an hour', async () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 3600_000);
+    await prisma.verificationCode.create({ data: { target: 'stale@x.eg', purpose: 'SIGNUP', codeHash: 'none', createdAt: twoHoursAgo, expiresAt: twoHoursAgo } });
+    await http().post('/api/auth/signup').send({ email: 'fresh-prune@x.eg' }).expect(201);
+    expect(await prisma.verificationCode.count({ where: { target: 'stale@x.eg' } })).toBe(0);
+    expect(await prisma.verificationCode.count({ where: { target: 'fresh-prune@x.eg' } })).toBe(1);
   });
 });

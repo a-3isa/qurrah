@@ -20,7 +20,7 @@ Set these in the server's environment (or `apps/api/.env`). Names are the same a
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_OTP_TEMPLATE` | A WhatsApp Business account with an approved code template. | Mobile codes are only written in the server log. |
 | `JOBS_HEARTBEAT_URL` | The ping address of a check at a heartbeat monitor (see Monitoring below). | Nobody is told if the minute jobs stop or a step fails, such as the 08:15 absence messages. |
 
-Run the API behind HTTPS only. More than one API server is fine: wrong passwords are counted in the database, and `CHAT_ADAPTER=postgres` shares live chat.
+Run the API behind HTTPS only, and set `TRUST_PROXY=1` when a proxy (nginx, a load balancer) stands in front, so wrong passwords are counted per real caller and not per proxy. More than one API server is fine: wrong passwords are counted in the database, and `CHAT_ADAPTER=postgres` shares live chat.
 
 ## Monitoring (your task at two monitoring services)
 
