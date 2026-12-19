@@ -97,7 +97,7 @@ CREATE DATABASE school_test OWNER school;
 | `DATABASE_URL` | Yes | PostgreSQL connection string | `postgresql://school:school@localhost:5432/school_dev` |
 | `JWT_SECRET` | Yes | Signs login tokens. The API won't start without it; in production it must be at least 32 characters | a long random string |
 | `PORT` | No | HTTP port (default `3000`) | `3000` |
-| `NODE_ENV` | Production | `production` makes `CORS_ORIGINS`, a long `JWT_SECRET` and `MQTT_HOOK_SECRET` mandatory | `production` |
+| `NODE_ENV` | Production | `production` makes `CORS_ORIGINS` and a long `JWT_SECRET` mandatory, and `MQTT_HOOK_SECRET` too when `MQTT_URL` is set | `production` |
 | `CORS_ORIGINS` | Production | Comma-separated web origins allowed to call the API; empty in development allows `localhost` | `https://school.example.com` |
 | `DISABLE_JOBS` | No | `1` stops the once-a-minute job on this server | `1` |
 | `CHAT_ADAPTER` | No | `postgres` when more than one API server runs, so live chat reaches every server | `postgres` |

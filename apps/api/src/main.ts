@@ -20,6 +20,15 @@ export function configureApp(app: INestApplication) {
   return app;
 }
 
+/** What a production start must not be missing. The broker's login checks are public routes: without the secret they can't tell the broker from anyone else. */
+export function productionProblems(env: NodeJS.ProcessEnv): string[] {
+  if (env.NODE_ENV !== 'production') return [];
+  const problems: string[] = [];
+  if (!env.JWT_SECRET || env.JWT_SECRET.length < 32) problems.push('Set JWT_SECRET to a random value of at least 32 characters before running in production.');
+  if (env.MQTT_URL && !env.MQTT_HOOK_SECRET) problems.push('Set MQTT_HOOK_SECRET so the broker’s login checks can be trusted before running in production with MQTT_URL.');
+  return problems;
+}
+
 async function bootstrap() {
   // Settings from apps/api/.env (WhatsApp, JWT secret, MQTT…); real environment variables win.
   try {
@@ -27,9 +36,8 @@ async function bootstrap() {
   } catch {
     /* no .env file: use the environment as it is */
   }
-  if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
-    throw new Error('Set JWT_SECRET to a random value of at least 32 characters before running in production.');
-  }
+  const problems = productionProblems(process.env);
+  if (problems.length) throw new Error(problems.join(' '));
   const app = configureApp(await NestFactory.create(AppModule));
   await app.listen(Number(process.env.PORT ?? 3000));
 }
