@@ -37,8 +37,15 @@ export class ChatGateway implements OnGatewayConnection {
       await client.join(room(user.id));
       // The sign-in is checked only now: close the connection when it runs out, as the next request would be refused.
       const ends = Math.min(claims.exp ?? Infinity, claims.iat !== undefined ? claims.iat + SESSION_DAYS(user.role) * 86400 : Infinity);
-      if (ends !== Infinity) {
-        const timer = setTimeout(() => client.disconnect(true), Math.min(Math.max(ends * 1000 - Date.now(), 0), MAX_TIMER_MS)); // a longer wait reconnects once, harmlessly
+      // The connection may have closed while it was being checked: no timer then, it would never be cleared.
+      if (ends !== Infinity && !client.disconnected) {
+        let timer: NodeJS.Timeout;
+        // One timer can wait about 24.8 days; a longer sign-in waits again, since socket.io clients don't reconnect after a server close.
+        const wait = () => {
+          const left = Math.max(ends * 1000 - Date.now(), 0);
+          timer = setTimeout(left > MAX_TIMER_MS ? wait : () => client.disconnect(true), Math.min(left, MAX_TIMER_MS));
+        };
+        wait();
         client.once('disconnect', () => clearTimeout(timer));
       }
     } catch (e) {
