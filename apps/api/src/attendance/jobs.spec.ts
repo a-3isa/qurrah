@@ -20,6 +20,7 @@ function make(fail?: string) {
     { remind: step('trips') } as never,
     { check: step('reminders') } as never,
     { report: async (failed: string[]) => void reports.push(failed) } as never,
+    { jobLease: { createMany: async () => ({ count: 0 }), updateMany: async () => ({ count: 1 }), deleteMany: async () => ({ count: 0 }) } } as never, // always holds the lease
   );
   return { jobs, ran, release, reports };
 }
@@ -46,6 +47,7 @@ describe('AttendanceJobs', () => {
   it('does not start a minute while the previous one is still running', async () => {
     const { jobs, ran, release } = make('wait');
     const first = jobs.tick();
+    await new Promise((r) => setImmediate(r)); // the first minute has claimed the lease and started
     await jobs.tick(); // the next minute arrives while the evaluator is still busy
     expect(ran).toEqual(['evaluator']);
     release();

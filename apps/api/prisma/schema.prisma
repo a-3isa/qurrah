@@ -1380,3 +1380,11 @@ model LoginFailure {
   @@index([key, at])
   @@index([at])
 }
+
+// Who runs the minute jobs. One row, named "minute", held by one API server at a time; it is
+// renewed every minute and lapses if the server stops. See AttendanceJobs.claim.
+model JobLease {
+  name   String   @id
+  holder String
+  until  DateTime
+}

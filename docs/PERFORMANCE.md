@@ -200,13 +200,11 @@ Each finding has:
   - Follow-up alerts, first minute: 5.6 s and 11,625 statements, down to **0.31 s and 22**.
   - Steady minute: 0.47 s and 912, down to **0.02–0.03 s and 4**.
 
-**J5. Every API instance runs the minute job.** High impact once there are two instances, S–M effort. **[decision]** Not fixed.
+**J5. Every API instance runs the minute job.** High impact once there are two instances, S–M effort. **Fixed** (job lease, `fix/one-job-runner`).
 
-- Where: `src/attendance/attendance.ts:123`.
+- Where: `src/attendance/attendance.ts` (`AttendanceJobs.claim`).
 - The guard in J3 works within one process only. A second API process would run the whole job a second time each minute, doubling the database work and bringing back the overlap J3 removed.
-- Options:
-  - Run the job in one worker process only, chosen by an environment variable.
-  - Or take a PostgreSQL advisory lock at the start of each run.
+- Fix: a `JobLease` row named `minute`. The server holding it runs the jobs and renews it every minute; a server that shuts down deletes it, and one that crashes loses it after 2 minutes. A minute job longer than 2 minutes lets a second server start beside it (the heartbeat flags such runs).
 
 ### 3.2 API and database
 
@@ -427,7 +425,7 @@ The list is ranked by impact at growth scale, then by effort.
 | 11 | D1 TrueType fonts | Medium | S | Fixed: `perf/fonts-woff2` |
 | 12 | A4 Chat thread list, one query per thread | Medium | S | Fixed: `perf/chat` |
 | 13 | A5 Pool size and a second instance | High | S | Open **[decision]** |
-| 14 | J5 Every instance runs the minute job | High | S–M | Open **[decision]** |
+| 14 | J5 Every instance runs the minute job | High | S–M | Fixed |
 | 15 | A7 No rate limit on reader reports | Medium | S | Open |
 | 16 | A6 Lists without paging | Medium | M | Open **[decision]** |
 | 17 | A8 Heartbeat every 5 s | Low–Medium | S | Open **[decision]** |
