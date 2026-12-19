@@ -42,6 +42,7 @@ async function bootstrap() {
   const problems = productionProblems(process.env);
   if (problems.length) throw new Error(problems.join(' '));
   const app = configureApp(await NestFactory.create(AppModule));
+  app.enableShutdownHooks(); // a deploy's SIGTERM then gives up the job lease at once
   await app.listen(Number(process.env.PORT ?? 3000));
 }
 

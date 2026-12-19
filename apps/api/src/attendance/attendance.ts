@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Injectable, Logger, Module, OnModuleDestroy, OnModuleInit, Param, Post, Put, Query } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { AttendanceStatus, Role } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsEnum, IsInt, IsOptional, IsString, Matches, Min, MinLength, ValidateNested } from 'class-validator';
 import { AuthUser, CurrentUser, RequiresModule, Roles, SchoolId, SCHOOL_WIDE, STAFF } from '../auth/auth.decorators';
 import { DATE_RE } from '../common/dates';
 import { NotificationsService } from '../notifications/notifications';
+import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceService } from './attendance.service';
 import { AttendanceEvaluator } from '../devices/evaluator';
 import { DevicesModule } from '../devices/exceptions';
@@ -120,15 +122,41 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
     private readonly trips: TripsService,
     private readonly reminders: RegisterReminders,
     private readonly heartbeat: Heartbeat,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /** Names this server in the lease. */
+  private readonly holder = randomUUID();
+  // shortcut: a minute job longer than 2 minutes lets a second server start beside it; a log warning shows such runs. Upgrade to renewing from inside the run if that ever happens. (Ticks skipped while a run is going still renew the lease.)
+  private static readonly LEASE_MS = 2 * 60_000;
 
   onModuleInit() {
     if (process.env.DISABLE_JOBS === '1') return;
     this.timer = setInterval(() => void this.tick(), 60_000);
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    // Let another server carry on at once instead of waiting for the lease to run out.
+    // A failure here must not stop the rest of shutdown; the lease runs out by itself anyway.
+    await this.prisma.jobLease.deleteMany({ where: { name: 'minute', holder: this.holder } }).catch(() => {});
+  }
+
+  /**
+   * Only one API server runs the minute jobs: the one holding the lease, which it renews every minute.
+   * A server that stops (or crashes) loses it after LEASE_MS. The holder is sticky on purpose: the
+   * evaluator's "already settled" memory is per process, so hopping between servers would lose it.
+   * Uses the wall clock, never the test time passed to tick().
+   */
+  private async claim() {
+    const now = new Date();
+    const until = new Date(now.getTime() + AttendanceJobs.LEASE_MS);
+    await this.prisma.jobLease.createMany({ data: [{ name: 'minute', holder: this.holder, until }], skipDuplicates: true });
+    const { count } = await this.prisma.jobLease.updateMany({
+      where: { name: 'minute', OR: [{ holder: this.holder }, { until: { lt: now } }] },
+      data: { holder: this.holder, until },
+    });
+    return count === 1;
   }
 
   private running = false;
@@ -140,9 +168,22 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
   async tick(now = new Date()) {
     if (this.running) {
       this.logger.warn('The previous minute is still running; skipping this one.');
+      await this.claim().catch(() => {}); // keep the lease alive while a long minute runs, so nobody takes it over
       return;
     }
-    this.running = true;
+    this.running = true; // before the first await, so a second tick cannot slip in while we claim
+    try {
+      if (!(await this.claim())) {
+        this.running = false;
+        return; // another server runs the jobs; stay quiet so only it reports
+      }
+    } catch (e) {
+      // A database error must not escape: the timer's promise has no handler, and Node would exit.
+      this.running = false;
+      this.logger.error('job lease failed', e instanceof Error ? e.stack : String(e));
+      await this.heartbeat.report(['job lease']);
+      return;
+    }
     const steps: [string, () => Promise<unknown>][] = [
       ['evaluator', () => this.evaluator.tick(now)],
       ['register reminders', () => this.reminders.check(now)],
