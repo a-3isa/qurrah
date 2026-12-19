@@ -13,5 +13,6 @@ export const staffText = {
   missedLesson: (name: string, at: string, l: LessonRef) => `${name} arrived at ${at} but wasn’t in ${lessonOf(l)} (period ${l.period}).`,
   partOfLesson: (name: string, l: LessonRef, percent: number) => `${name} was in ${lessonOf(l)} (period ${l.period}) for only ${percent}% of the lesson.`,
   wentOut: (name: string, at: string) => `${name} went out through the gate at ${at} before the end of the school day.`,
+  registerNotTaken: (l: LessonRef, teacher: string | null) => `The register for ${lessonOf(l)} (period ${l.period}) hasn’t been taken yet.${teacher ? ` Teacher: ${teacher}.` : ''}`,
   urgentTitle: (name: string, why: 'UNKNOWN' | 'NO_ANSWER') => `URGENT: ${name} isn’t at school and the parents ${why === 'UNKNOWN' ? 'don’t know where' : 'haven’t answered'}`,
 };

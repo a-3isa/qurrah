@@ -17,9 +17,10 @@ import { MessagingModule } from './messaging/messaging.module';
 import { BehaviourModule } from './behaviour/behaviour';
 import { AcademicsModule } from './academics/academics.module';
 import { ActivitiesModule } from './activities/activities.module';
+import { HealthModule } from './health/health';
 
 @Module({
-  imports: [PrismaModule, CalendarModule, AudienceModule, AuthModule, AuditModule, PlatformModule, SetupModule, TimetableModule, UsersModule, StudentsModule, NotificationsModule, AttendanceModule, MessagingModule, BehaviourModule, AcademicsModule, ActivitiesModule],
+  imports: [PrismaModule, CalendarModule, AudienceModule, AuthModule, AuditModule, PlatformModule, SetupModule, TimetableModule, UsersModule, StudentsModule, NotificationsModule, AttendanceModule, MessagingModule, BehaviourModule, AcademicsModule, ActivitiesModule, HealthModule],
   providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
 })
 export class AppModule {}

@@ -137,6 +137,7 @@ Teachers and admins use **the same screen**:
 - **The admin:** opens the same screen from the **Attendance register** for any lesson on any day.
 - **Reasons:** a change at a school with straps needs a reason, which is filled in by itself ("Strap forgotten", "Correction", "Gateway not working"). A person's mark always wins over the strap.
 - **Class away** (trip, exam elsewhere): an admin marks a class away for some periods or the whole day, and nobody in it shows as absent.
+- **A register nobody took** (schools without straps): parents only hear about a child marked Absent, so a forgotten register would tell nobody anything. Ten minutes into a lesson, if not every child in the class has a mark, a **Register not taken** item goes up in **Follow-ups** for Student Affairs ("The register for Math with 4/1 (period 2) hasn’t been taken yet. Teacher: Hana Nabil."). It closes by itself once every child in that lesson has a mark. Schools with straps don't get it: their unreadable lessons already go to Follow-ups as "Reader offline".
 
 ### Straps are a subscription
 **Automatic attendance (straps, gateways, tracking)** is switched on per school by you, the owner, not by the school.

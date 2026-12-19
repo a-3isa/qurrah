@@ -138,12 +138,18 @@ describe('the sentences the server writes for staff', () => {
     partOfLesson: [staffText.partOfLesson('Omar Ali', lesson, 40)],
     wentOut: [staffText.wentOut('Omar Ali', '10:15')],
     urgentTitle: [staffText.urgentTitle('Omar Ali', 'UNKNOWN'), staffText.urgentTitle('Omar Ali', 'NO_ANSWER')],
+    registerNotTaken: [staffText.registerNotTaken(lesson, 'Hana Nabil'), staffText.registerNotTaken(lesson, null)],
   };
 
   it('puts a class and a subject with spaces each in its place', () => {
     expect(serverTextAr(staffText.missedLesson('Omar Ali', '09:45', lesson))).toBe('Omar Ali: وصول الساعة 09:45، دون حضور حصة Islamic Studies لفصل Prep 1/2 (الحصة 2).');
     expect(serverTextAr(staffText.noReader('Science lab', { cls: '5/1', subject: 'Science', period: 5 }))).toBe('لا يوجد جهاز قراءة أساور في Science lab. يُرجى تسجيل حضور حصة Science لفصل 5/1 (الحصة 5) يدويًا.');
     expect(serverTextAr(staffText.readerOffline('Room 302', { cls: '5/2', subject: 'Math', period: 3 }))).toBe('كان جهاز قراءة الأساور في Room 302 غير متصل. يُرجى تسجيل حضور حصة Math لفصل 5/2 (الحصة 3) يدويًا.');
+  });
+
+  it('words the register reminder with and without a teacher', () => {
+    expect(serverTextAr(staffText.registerNotTaken(lesson, 'Hana Nabil'))).toBe('لم يُرصد حضور حصة Islamic Studies لفصل Prep 1/2 (الحصة 2) بعد، وهي من حصص Hana Nabil.');
+    expect(serverTextAr(staffText.registerNotTaken(lesson, null))).toBe('لم يُرصد حضور حصة Islamic Studies لفصل Prep 1/2 (الحصة 2) بعد.');
   });
 
   it('says every one of them in Arabic', () => {

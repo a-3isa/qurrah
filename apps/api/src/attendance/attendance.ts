@@ -11,6 +11,8 @@ import { DevicesModule } from '../devices/exceptions';
 import { ExcusesModule, ExcusesService } from '../excuses/excuses';
 import { ActivitiesModule } from '../activities/activities.module';
 import { TripsService } from '../activities/trips';
+import { RegisterReminders } from './register-reminders';
+import { Heartbeat } from './heartbeat';
 
 class MarkDto {
   @IsString() studentId: string;
@@ -104,7 +106,7 @@ export class ParentAttendanceController {
   }
 }
 
-/** Runs the timed work every minute: automatic attendance, absence notices, then pushing notifications. */
+/** Runs the timed work every minute: automatic attendance, register reminders, absence notices, then pushing notifications. */
 @Injectable()
 export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -116,6 +118,8 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
     private readonly evaluator: AttendanceEvaluator,
     private readonly excuses: ExcusesService,
     private readonly trips: TripsService,
+    private readonly reminders: RegisterReminders,
+    private readonly heartbeat: Heartbeat,
   ) {}
 
   onModuleInit() {
@@ -141,22 +145,26 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
     this.running = true;
     const steps: [string, () => Promise<unknown>][] = [
       ['evaluator', () => this.evaluator.tick(now)],
+      ['register reminders', () => this.reminders.check(now)],
       ['absence notices', () => this.attendance.sendAbsenceNotices(now)],
       ['approved excuses', () => this.excuses.applyApproved()],
       ['follow-up alerts', () => this.excuses.checkAlerts(now)],
       ['trip reminders', () => this.trips.remind(now)],
       ['push messages', () => this.notifications.flush()],
     ];
+    const failed: string[] = [];
     try {
       for (const [name, run] of steps) {
         try {
           await run();
         } catch (e) {
+          failed.push(name);
           this.logger.error(`${name} failed`, e instanceof Error ? e.stack : String(e));
         }
       }
     } finally {
       this.running = false;
+      await this.heartbeat.report(failed);
     }
   }
 }
@@ -164,7 +172,7 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
 @Module({
   imports: [DevicesModule, ExcusesModule, ActivitiesModule],
   controllers: [AttendanceController, ParentAttendanceController],
-  providers: [AttendanceService, AttendanceJobs],
-  exports: [AttendanceService],
+  providers: [AttendanceService, AttendanceJobs, RegisterReminders, Heartbeat],
+  exports: [AttendanceService, Heartbeat],
 })
 export class AttendanceModule {}

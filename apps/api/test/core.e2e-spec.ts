@@ -57,6 +57,12 @@ describe('Phase 1 core (e2e)', () => {
     await http.get('/api/students').expect(401);
   });
 
+  it('answers the health check without signing in', async () => {
+    const res = await http.get('/api/health').expect(200);
+    expect(res.body).toMatchObject({ ok: true, db: true });
+    expect(res.body).toHaveProperty('lastTickAt');
+  });
+
   it('lets the owner create a school on a plan', async () => {
     const res = await owner
       .post('/api/owner/schools', { name: 'Nile Valley School', plan: 'ESSENTIALS', admin: { name: 'Samia Adel', email: 'Admin@NV.eg', password: 'admin-pass' } })
