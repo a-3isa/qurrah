@@ -169,11 +169,10 @@ export class IngestService {
       if (!presence?.arrivedAt) {
         const arrivedAt = confirmsArrival(recent, rules.gate);
         if (!arrivedAt) continue;
-        await this.prisma.gatePresence.upsert({
-          where: { studentId_date: { studentId: student.id, date: day } },
-          create: { studentId: student.id, date: day, arrivedAt },
-          update: { arrivedAt },
-        });
+        // The database decides who records the arrival: reports that race see the same empty row, and only one wins it.
+        await this.prisma.gatePresence.createMany({ data: [{ studentId: student.id, date: day }], skipDuplicates: true });
+        const { count } = await this.prisma.gatePresence.updateMany({ where: { studentId: student.id, date: day, arrivedAt: null }, data: { arrivedAt } });
+        if (count !== 1) continue;
         const at = localParts(arrivedAt, school.timezone).time;
         await this.notifications.notify(
           student.guardians.map((g) => ({
