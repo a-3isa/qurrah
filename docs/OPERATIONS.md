@@ -22,6 +22,17 @@ Set these in the server's environment (or `apps/api/.env`). Names are the same a
 
 Run the API behind HTTPS only, and set `TRUST_PROXY=1` when a proxy (nginx, a load balancer) stands in front, so wrong passwords are counted per real caller and not per proxy. More than one API server is fine: wrong passwords are counted in the database, `CHAT_ADAPTER=postgres` shares live chat, and only one server at a time runs the minute jobs (it holds a lease in the `JobLease` table and hands it over at once when it shuts down, or within 2 minutes if it crashes).
 
+## Updating the server (your task on every release)
+
+1. Back up the database first (`pg_dump`).
+2. Put the new code on the server.
+3. From `apps/api`, apply the new migrations. This only adds what has not run yet and never resets or drops anything:
+   ```bash
+   DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DBNAME" npx prisma migrate deploy
+   ```
+   (Plain `npx prisma migrate deploy` is enough when the server's `.env` already has `DATABASE_URL`.) Never use `migrate dev` or `migrate reset` on a live database.
+4. Restart the API. On a restart it hands the minute-job lease over at once, so with two servers the other carries on without a gap.
+
 ## Monitoring (your task at two monitoring services)
 
 Two things must reach your phone during the school day: the server being down, and the minute jobs (registers, absence messages, push) stopping or failing.
