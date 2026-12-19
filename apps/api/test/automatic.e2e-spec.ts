@@ -284,4 +284,14 @@ describe('Automatic attendance (e2e)', () => {
     const res = await admin.put('/api/devices/rules', { rules: { room: { presentShare: 0.8 } } }).expect(200);
     expect(res.body.room.presentShare).toBe(0.8);
   });
+
+  it('tells the parent once when reports of the same arrival race', async () => {
+    const id = (await admin.post('/api/students', { ...(await kid(admin)), code: 'A9', firstName: 'Hadi', lastName: 'Test', classId: ids.class, parent: { relation: 'GUARDIAN', name: 'Guardian', email: 'g-A9@au.test.eg' } }).expect(201)).body.id;
+    await admin.post('/api/devices/straps', { mac: mac(9).replace(/:/g, '').toLowerCase(), studentId: id }).expect(201);
+    const guardian = await prisma.user.findUniqueOrThrow({ where: { email: 'g-a9@au.test.eg' } });
+    // The same arrival reported twenty times at once, as two gate readers (or two messages) would.
+    await Promise.all(Array.from({ length: 20 }, () => send('GATE', [{ mac: mac(9), rssi: -60, at: at(-8, 0) }, { mac: mac(9), rssi: -58, at: at(-8, 4) }]).expect(200)));
+    expect(await prisma.notification.count({ where: { userId: guardian.id, type: 'attendance.arrived' } })).toBe(1);
+    expect(await prisma.gatePresence.count({ where: { studentId: id, arrivedAt: { not: null } } })).toBe(1);
+  });
 });
