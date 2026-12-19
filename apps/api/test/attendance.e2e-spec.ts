@@ -142,6 +142,13 @@ describe('Manual attendance (e2e)', () => {
     }
   });
 
+  it('asks for a history range that starts before it ends and covers at most a year', async () => {
+    const history = (from: string, to: string) => admin.get(`/api/attendance/students/${laylaId}?from=${from}&to=${to}`);
+    expect((await history(today, yesterday).expect(400)).body.message).toBe('The start date must come before the end date.');
+    expect((await history('2000-01-01', today).expect(400)).body.message).toBe('Choose at most a year of attendance at a time.');
+    await history(yesterday, today).expect(200);
+  });
+
   it('needs a reason for manual marks when attendance is automatic', async () => {
     await owner.patch(`/api/owner/schools/${schoolId}/modules/attendance/features`, { features: { automatic: true } }).expect(200);
     await admin.patch('/api/school', { attendanceMode: 'AUTOMATIC' }).expect(200);

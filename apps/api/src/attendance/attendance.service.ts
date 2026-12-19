@@ -19,6 +19,9 @@ export interface Mark {
   reason?: string;
 }
 
+/** The longest stretch of history one request may ask for. */
+const HISTORY_MAX_DAYS = 366;
+
 /** Statuses that mean the child is accounted for at school today. */
 const ACCOUNTED: AttendanceStatus[] = [AttendanceStatus.PRESENT, AttendanceStatus.LATE, AttendanceStatus.ON_TRIP, AttendanceStatus.EXCUSED];
 
@@ -305,8 +308,11 @@ export class AttendanceService {
 
   async studentHistory(schoolId: string, studentId: string, from: string, to: string) {
     if (!(await this.prisma.student.findFirst({ where: { id: studentId, schoolId } }))) throw new NotFoundException('Student not found.');
+    const [start, end] = [dbDate(from), dbDate(to)];
+    if (start > end) throw new BadRequestException('The start date must come before the end date.');
+    if ((end.getTime() - start.getTime()) / 86_400_000 > HISTORY_MAX_DAYS) throw new BadRequestException('Choose at most a year of attendance at a time.');
     return this.prisma.attendanceRecord.findMany({
-      where: { studentId, date: { gte: dbDate(from), lte: dbDate(to) } },
+      where: { studentId, date: { gte: start, lte: end } },
       include: { period: { select: { number: true, startTime: true } } },
       orderBy: [{ date: 'desc' }, { period: { number: 'asc' } }],
     });

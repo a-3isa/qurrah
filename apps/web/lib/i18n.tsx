@@ -140,6 +140,8 @@ const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
       ['This year group’s classes already have lessons or marks in this subject, so it can’t be removed.', 'لدى فصول هذا الصف الدراسي حصص أو درجات في هذه المادة، ولذلك لا يمكن إزالتها.'],
       ['Grade not found.', 'لم يتم العثور على الصف الدراسي.'],
       ['That day isn’t a school day.', 'هذا اليوم ليس يوم دراسة.'],
+      ['The start date must come before the end date.', 'يجب أن يسبق تاريخ البداية تاريخ النهاية.'],
+      ['Choose at most a year of attendance at a time.', 'يُرجى اختيار سنة واحدة على الأكثر في كل مرة.'],
       ['Class not found in this school.', 'لم يتم العثور على الفصل في هذه المدرسة.'],
       ['Choose two different classes.', 'اختاروا فصلين مختلفين.'],
       ['A week can be copied only to another class of the same year group.', 'يمكن نسخ الأسبوع إلى فصل آخر من الصف الدراسي نفسه فقط.'],
