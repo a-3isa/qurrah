@@ -4,6 +4,10 @@ import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/
 import type { Server, Socket } from 'socket.io';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadActiveUser, schoolHas } from '../auth/access.guard';
+import { SESSION_DAYS } from '../auth/session';
+
+/** The longest a timer can wait (about 24.8 days). */
+const MAX_TIMER_MS = 2_147_483_647;
 
 const room = (userId: string) => `user:${userId}`;
 
@@ -27,10 +31,23 @@ export class ChatGateway implements OnGatewayConnection {
     try {
       const token = client.handshake.auth?.token;
       if (typeof token !== 'string' || !token) throw new Error('no token');
-      const claims = await this.jwt.verifyAsync<{ sub: string; iat?: number; sv?: number }>(token);
+      const claims = await this.jwt.verifyAsync<{ sub: string; iat?: number; exp?: number; sv?: number }>(token);
       const user = await loadActiveUser(this.prisma, claims);
       if (!user?.schoolId || !(await schoolHas(this.prisma, user.schoolId, 'messaging', 'chat'))) throw new Error('not allowed');
       await client.join(room(user.id));
+      // The sign-in is checked only now: close the connection when it runs out, as the next request would be refused.
+      const ends = Math.min(claims.exp ?? Infinity, claims.iat !== undefined ? claims.iat + SESSION_DAYS(user.role) * 86400 : Infinity);
+      // The connection may have closed while it was being checked: no timer then, it would never be cleared.
+      if (ends !== Infinity && !client.disconnected) {
+        let timer: NodeJS.Timeout;
+        // One timer can wait about 24.8 days; a longer sign-in waits again, since socket.io clients don't reconnect after a server close.
+        const wait = () => {
+          const left = Math.max(ends * 1000 - Date.now(), 0);
+          timer = setTimeout(left > MAX_TIMER_MS ? wait : () => client.disconnect(true), Math.min(left, MAX_TIMER_MS));
+        };
+        wait();
+        client.once('disconnect', () => clearTimeout(timer));
+      }
     } catch (e) {
       this.logger.debug(`refused a connection: ${(e as Error).message}`);
       client.disconnect(true);
