@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { Client, login, ownerClient, startApp, KID, kid } from './helpers';
+import { Client, login, ownerClient, queriesDuring, startApp, KID, kid } from './helpers';
 import { AttendanceService } from '../src/attendance/attendance.service';
 
 describe('Manual attendance (e2e)', () => {
@@ -124,6 +124,37 @@ describe('Manual attendance (e2e)', () => {
     const summary = await admin.get(`/api/attendance/summary?date=${today}`).expect(200);
     const period1 = summary.body.periods.find((p: any) => p.number === 1);
     expect(period1.counts).toEqual(expect.objectContaining({ PRESENT: 1, ABSENT: 1, ON_TRIP: 1 }));
+  });
+
+  it('marks the whole class away in one insert', async () => {
+    const queries = await queriesDuring(app, () => admin.post('/api/attendance/aways', { classId: class2Id, date: today, fromPeriod: 1, toPeriod: 2, reason: 'Museum trip' }).expect(201));
+    expect(queries.filter((q) => /^INSERT INTO "public"\."AttendanceRecord"/.test(q))).toHaveLength(1);
+  });
+
+  it('turns marks already made into a trip, whoever made them', async () => {
+    await admin.put(`/api/attendance/classes/${class2Id}/periods/${p2}`, { date: today, marks: [{ studentId: omarId, status: 'PRESENT' }] }).expect(200);
+    const record = () => prisma.attendanceRecord.findFirstOrThrow({ where: { studentId: omarId, periodId: p2, date: new Date(`${today}T00:00:00Z`) } });
+    expect((await record()).status).toBe('PRESENT');
+    await admin.post('/api/attendance/aways', { classId: class2Id, date: today, fromPeriod: 1, toPeriod: 2, reason: 'Science fair' }).expect(201);
+    expect(await record()).toEqual(expect.objectContaining({ status: 'ON_TRIP', source: 'MANUAL', reason: 'Science fair' }));
+  });
+
+  it('refuses to mark a class away on a day without school', async () => {
+    const dow = new Date(`${yesterday}T00:00:00Z`).getUTCDay();
+    await admin.patch('/api/school', { schoolDays: [0, 1, 2, 3, 4, 5, 6].filter((d) => d !== dow) }).expect(200);
+    try {
+      const res = await admin.post('/api/attendance/aways', { classId: class2Id, date: yesterday, reason: 'Museum trip' }).expect(400);
+      expect(res.body.message).toBe('That day isn’t a school day.');
+    } finally {
+      await admin.patch('/api/school', { schoolDays: [0, 1, 2, 3, 4, 5, 6] }).expect(200);
+    }
+  });
+
+  it('asks for a history range that starts before it ends and covers at most a year', async () => {
+    const history = (from: string, to: string) => admin.get(`/api/attendance/students/${laylaId}?from=${from}&to=${to}`);
+    expect((await history(today, yesterday).expect(400)).body.message).toBe('The start date must come before the end date.');
+    expect((await history('2000-01-01', today).expect(400)).body.message).toBe('Choose at most a year of attendance at a time.');
+    await history(yesterday, today).expect(200);
   });
 
   it('needs a reason for manual marks when attendance is automatic', async () => {

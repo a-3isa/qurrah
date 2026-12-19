@@ -19,6 +19,9 @@ export interface Mark {
   reason?: string;
 }
 
+/** The longest stretch of history one request may ask for. */
+const HISTORY_MAX_DAYS = 366;
+
 /** Statuses that mean the child is accounted for at school today. */
 const ACCOUNTED: AttendanceStatus[] = [AttendanceStatus.PRESENT, AttendanceStatus.LATE, AttendanceStatus.ON_TRIP, AttendanceStatus.EXCUSED];
 
@@ -316,8 +319,11 @@ export class AttendanceService {
 
   async studentHistory(schoolId: string, studentId: string, from: string, to: string) {
     if (!(await this.prisma.student.findFirst({ where: { id: studentId, schoolId } }))) throw new NotFoundException('Student not found.');
+    const [start, end] = [dbDate(from), dbDate(to)];
+    if (start > end) throw new BadRequestException('The start date must come before the end date.');
+    if ((end.getTime() - start.getTime()) / 86_400_000 > HISTORY_MAX_DAYS) throw new BadRequestException('Choose at most a year of attendance at a time.');
     return this.prisma.attendanceRecord.findMany({
-      where: { studentId, date: { gte: dbDate(from), lte: dbDate(to) } },
+      where: { studentId, date: { gte: start, lte: end } },
       include: { period: { select: { number: true, startTime: true } } },
       orderBy: [{ date: 'desc' }, { period: { number: 'asc' } }],
     });
@@ -331,6 +337,9 @@ export class AttendanceService {
     const day = dbDate(dto.date);
     const cls = await this.prisma.class.findFirst({ where: { id: dto.classId, schoolId } });
     if (!cls) throw new NotFoundException('Class not found.');
+    // A day without school has no lessons to mark, the same rule as marking a register.
+    const open = await this.calendar.day(await this.school(schoolId), dto.date);
+    if (!open.open) throw new BadRequestException(closedReason(open));
     if (user.role === Role.TEACHER && cls.homeroomTeacherId !== user.id) {
       throw new ForbiddenException('Only the homeroom teacher or an admin can mark this class away.');
     }
@@ -344,21 +353,18 @@ export class AttendanceService {
       where: { schoolId, ...(dto.fromPeriod != null ? { number: { gte: dto.fromPeriod, lte: dto.toPeriod } } : {}) },
     });
     const students = await this.prisma.student.findMany({ where: { schoolId, classId: cls.id, active: true }, select: { id: true } });
-    const away = await this.prisma.$transaction(async (tx) => {
-      const away = await tx.classAway.create({
+    // One insert for the rows that are missing and one update for the rest, however big the class.
+    const where = { studentId: { in: students.map((s) => s.id) }, periodId: { in: periods.map((p) => p.id) }, date: day };
+    const [away] = await this.prisma.$transaction([
+      this.prisma.classAway.create({
         data: { schoolId, classId: cls.id, date: day, fromPeriod: dto.fromPeriod, toPeriod: dto.toPeriod, reason: dto.reason, createdById: user.id },
-      });
-      for (const p of periods) {
-        for (const s of students) {
-          await tx.attendanceRecord.upsert({
-            where: { studentId_date_periodId: { studentId: s.id, date: day, periodId: p.id } },
-            create: { schoolId, classId: cls.id, periodId: p.id, date: day, studentId: s.id, status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id },
-            update: { status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id },
-          });
-        }
-      }
-      return away;
-    });
+      }),
+      this.prisma.attendanceRecord.createMany({
+        data: periods.flatMap((p) => students.map((s) => ({ schoolId, classId: cls.id, periodId: p.id, date: day, studentId: s.id, status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id }))),
+        skipDuplicates: true,
+      }),
+      this.prisma.attendanceRecord.updateMany({ where, data: { status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id } }),
+    ]);
     await this.audit.log(user, 'attendance.away', 'class', cls.id, { ...dto });
     return { ...away, periods: periods.length, students: students.length };
   }
