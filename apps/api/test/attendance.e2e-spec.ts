@@ -131,6 +131,14 @@ describe('Manual attendance (e2e)', () => {
     expect(queries.filter((q) => /^INSERT INTO "public"\."AttendanceRecord"/.test(q))).toHaveLength(1);
   });
 
+  it('turns marks already made into a trip, whoever made them', async () => {
+    await admin.put(`/api/attendance/classes/${class2Id}/periods/${p2}`, { date: today, marks: [{ studentId: omarId, status: 'PRESENT' }] }).expect(200);
+    const record = () => prisma.attendanceRecord.findFirstOrThrow({ where: { studentId: omarId, periodId: p2, date: new Date(`${today}T00:00:00Z`) } });
+    expect((await record()).status).toBe('PRESENT');
+    await admin.post('/api/attendance/aways', { classId: class2Id, date: today, fromPeriod: 1, toPeriod: 2, reason: 'Science fair' }).expect(201);
+    expect(await record()).toEqual(expect.objectContaining({ status: 'ON_TRIP', source: 'MANUAL', reason: 'Science fair' }));
+  });
+
   it('refuses to mark a class away on a day without school', async () => {
     const dow = new Date(`${yesterday}T00:00:00Z`).getUTCDay();
     await admin.patch('/api/school', { schoolDays: [0, 1, 2, 3, 4, 5, 6].filter((d) => d !== dow) }).expect(200);
