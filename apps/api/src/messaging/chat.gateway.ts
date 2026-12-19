@@ -4,6 +4,10 @@ import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/
 import type { Server, Socket } from 'socket.io';
 import { PrismaService } from '../prisma/prisma.service';
 import { loadActiveUser, schoolHas } from '../auth/access.guard';
+import { SESSION_DAYS } from '../auth/session';
+
+/** The longest a timer can wait (about 24.8 days). */
+const MAX_TIMER_MS = 2_147_483_647;
 
 const room = (userId: string) => `user:${userId}`;
 
@@ -27,10 +31,16 @@ export class ChatGateway implements OnGatewayConnection {
     try {
       const token = client.handshake.auth?.token;
       if (typeof token !== 'string' || !token) throw new Error('no token');
-      const claims = await this.jwt.verifyAsync<{ sub: string; iat?: number; sv?: number }>(token);
+      const claims = await this.jwt.verifyAsync<{ sub: string; iat?: number; exp?: number; sv?: number }>(token);
       const user = await loadActiveUser(this.prisma, claims);
       if (!user?.schoolId || !(await schoolHas(this.prisma, user.schoolId, 'messaging', 'chat'))) throw new Error('not allowed');
       await client.join(room(user.id));
+      // The sign-in is checked only now: close the connection when it runs out, as the next request would be refused.
+      const ends = Math.min(claims.exp ?? Infinity, claims.iat !== undefined ? claims.iat + SESSION_DAYS(user.role) * 86400 : Infinity);
+      if (ends !== Infinity) {
+        const timer = setTimeout(() => client.disconnect(true), Math.min(Math.max(ends * 1000 - Date.now(), 0), MAX_TIMER_MS)); // a longer wait reconnects once, harmlessly
+        client.once('disconnect', () => clearTimeout(timer));
+      }
     } catch (e) {
       this.logger.debug(`refused a connection: ${(e as Error).message}`);
       client.disconnect(true);
