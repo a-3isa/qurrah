@@ -204,7 +204,7 @@ Each finding has:
 
 - Where: `src/attendance/attendance.ts` (`AttendanceJobs.claim`).
 - The guard in J3 works within one process only. A second API process would run the whole job a second time each minute, doubling the database work and bringing back the overlap J3 removed.
-- Fix: a `JobLease` row named `minute`. The server holding it runs the jobs and renews it every minute; a server that shuts down deletes it, and one that crashes loses it after 2 minutes. A minute job longer than 2 minutes lets a second server start beside it (the heartbeat flags such runs).
+- Fix: a `JobLease` row named `minute`. The server holding it runs the jobs and renews it every minute; a server that shuts down deletes it, and one that crashes loses it after 2 minutes. A minute job longer than 2 minutes lets a second server start beside it (only the log's "still running" warning shows it; ticks skipped meanwhile keep renewing the lease).
 
 ### 3.2 API and database
 

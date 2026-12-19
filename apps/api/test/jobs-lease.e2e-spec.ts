@@ -12,6 +12,7 @@ describe('Minute jobs: one server at a time (e2e)', () => {
   let userId: string;
 
   const pending = async () => {
+    await prisma.notification.updateMany({ where: { sentAt: null }, data: { sentAt: new Date() } }); // flush takes the oldest 500; earlier suites may leave some
     const row = await prisma.notification.create({ data: { schoolId, userId, type: 'TEST', title: 'Hello', body: 'Hello' } });
     return async () => !!(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).sentAt;
   };

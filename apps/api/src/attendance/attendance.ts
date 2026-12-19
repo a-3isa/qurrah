@@ -127,7 +127,7 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
 
   /** Names this server in the lease. */
   private readonly holder = randomUUID();
-  // shortcut: a minute job longer than 2 minutes lets a second server start beside it; the heartbeat flags such runs. Upgrade to renewing mid-run if that ever happens.
+  // shortcut: a minute job longer than 2 minutes lets a second server start beside it; a log warning shows such runs. Upgrade to renewing from inside the run if that ever happens. (Ticks skipped while a run is going still renew the lease.)
   private static readonly LEASE_MS = 2 * 60_000;
 
   onModuleInit() {
@@ -138,7 +138,8 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     // Let another server carry on at once instead of waiting for the lease to run out.
-    await this.prisma.jobLease.deleteMany({ where: { name: 'minute', holder: this.holder } });
+    // A failure here must not stop the rest of shutdown; the lease runs out by itself anyway.
+    await this.prisma.jobLease.deleteMany({ where: { name: 'minute', holder: this.holder } }).catch(() => {});
   }
 
   /**
@@ -167,6 +168,7 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
   async tick(now = new Date()) {
     if (this.running) {
       this.logger.warn('The previous minute is still running; skipping this one.');
+      await this.claim().catch(() => {}); // keep the lease alive while a long minute runs, so nobody takes it over
       return;
     }
     this.running = true; // before the first await, so a second tick cannot slip in while we claim
@@ -176,8 +178,11 @@ export class AttendanceJobs implements OnModuleInit, OnModuleDestroy {
         return; // another server runs the jobs; stay quiet so only it reports
       }
     } catch (e) {
+      // A database error must not escape: the timer's promise has no handler, and Node would exit.
       this.running = false;
-      throw e;
+      this.logger.error('job lease failed', e instanceof Error ? e.stack : String(e));
+      await this.heartbeat.report(['job lease']);
+      return;
     }
     const steps: [string, () => Promise<unknown>][] = [
       ['evaluator', () => this.evaluator.tick(now)],
