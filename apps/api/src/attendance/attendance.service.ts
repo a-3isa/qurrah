@@ -320,6 +320,9 @@ export class AttendanceService {
     const day = dbDate(dto.date);
     const cls = await this.prisma.class.findFirst({ where: { id: dto.classId, schoolId } });
     if (!cls) throw new NotFoundException('Class not found.');
+    // A day without school has no lessons to mark, the same rule as marking a register.
+    const open = await this.calendar.day(await this.school(schoolId), dto.date);
+    if (!open.open) throw new BadRequestException(closedReason(open));
     if (user.role === Role.TEACHER && cls.homeroomTeacherId !== user.id) {
       throw new ForbiddenException('Only the homeroom teacher or an admin can mark this class away.');
     }
@@ -333,21 +336,18 @@ export class AttendanceService {
       where: { schoolId, ...(dto.fromPeriod != null ? { number: { gte: dto.fromPeriod, lte: dto.toPeriod } } : {}) },
     });
     const students = await this.prisma.student.findMany({ where: { schoolId, classId: cls.id, active: true }, select: { id: true } });
-    const away = await this.prisma.$transaction(async (tx) => {
-      const away = await tx.classAway.create({
+    // One insert for the rows that are missing and one update for the rest, however big the class.
+    const where = { studentId: { in: students.map((s) => s.id) }, periodId: { in: periods.map((p) => p.id) }, date: day };
+    const [away] = await this.prisma.$transaction([
+      this.prisma.classAway.create({
         data: { schoolId, classId: cls.id, date: day, fromPeriod: dto.fromPeriod, toPeriod: dto.toPeriod, reason: dto.reason, createdById: user.id },
-      });
-      for (const p of periods) {
-        for (const s of students) {
-          await tx.attendanceRecord.upsert({
-            where: { studentId_date_periodId: { studentId: s.id, date: day, periodId: p.id } },
-            create: { schoolId, classId: cls.id, periodId: p.id, date: day, studentId: s.id, status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id },
-            update: { status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id },
-          });
-        }
-      }
-      return away;
-    });
+      }),
+      this.prisma.attendanceRecord.createMany({
+        data: periods.flatMap((p) => students.map((s) => ({ schoolId, classId: cls.id, periodId: p.id, date: day, studentId: s.id, status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id }))),
+        skipDuplicates: true,
+      }),
+      this.prisma.attendanceRecord.updateMany({ where, data: { status: AttendanceStatus.ON_TRIP, source: AttendanceSource.MANUAL, reason: dto.reason, markedById: user.id } }),
+    ]);
     await this.audit.log(user, 'attendance.away', 'class', cls.id, { ...dto });
     return { ...away, periods: periods.length, students: students.length };
   }
