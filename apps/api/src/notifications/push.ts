@@ -46,7 +46,7 @@ export class FcmSender extends PushSender {
     if (!source) return;
     try {
       const json = source.startsWith('{') ? source : readFileSync(source, 'utf8');
-      this.app = initializeApp({ credential: cert(JSON.parse(json)) }, 'school-platform-push');
+      this.app = initializeApp({ credential: cert(JSON.parse(json)) }, 'qurrah-push');
       this.logger.log('Push notifications are on (Firebase).');
     } catch (e) {
       // A wrong path or a broken file must not stop the server; push just stays off.

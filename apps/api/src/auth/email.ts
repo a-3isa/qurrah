@@ -28,7 +28,7 @@ export class EmailService {
       return;
     }
     this.transport ??= createTransport(url);
-    await this.transport.sendMail({ from: process.env.EMAIL_FROM ?? 'School Platform <no-reply@localhost>', ...email });
+    await this.transport.sendMail({ from: process.env.EMAIL_FROM ?? 'Qurrah <no-reply@localhost>', ...email });
   }
 
   /** The latest email to an address (tests). */

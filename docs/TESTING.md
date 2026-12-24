@@ -19,15 +19,15 @@ These steps take you from nothing to every part running: the API, the staff dash
 ## 2. Get the code (first time)
 
 ```bash
-git clone https://github.com/a-3isa/school-system.git
-cd school-system
+git clone https://github.com/a-3isa/qurrah.git
+cd qurrah
 git checkout main
 ```
 
 ## 3. Get the latest code (every time after that)
 
 ```bash
-cd school-system
+cd qurrah
 git checkout main
 git pull origin main
 npm install                                   # new packages, if any
@@ -89,7 +89,7 @@ cd ../..
 
 ## 6. Run the automated tests
 
-Run these from the `school-system` folder.
+Run these from the `qurrah` folder.
 
 ```bash
 npm test -w apps/api                          # API unit tests
@@ -117,7 +117,7 @@ Everything should pass. If a test fails, keep its output and send it over.
 
 ## 7. Start everything
 
-Open four terminals, each in the `school-system` folder.
+Open four terminals, each in the `qurrah` folder.
 
 ```bash
 # Terminal 1: API (leave it running; codes and emails print here)

@@ -1,4 +1,4 @@
-// School platform BLE gateway (ESP32).
+// Qurrah BLE gateway (ESP32).
 //
 // Listens for student straps (FSC-BP107D beacons) and every few seconds
 // publishes what it heard to MQTT topic gw/<serial>/sightings:
@@ -223,7 +223,7 @@ void setup() {
   esp_task_wdt_add(nullptr);
   cfg.load();
   WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { wifiReason = info.wifi_sta_disconnected.reason; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-  Serial.printf("\nSchool platform gateway %s\n", FIRMWARE_VERSION);
+  Serial.printf("\nQurrah gateway %s\n", FIRMWARE_VERSION);
   if (!cfg.complete()) {
     Serial.println("Not configured yet. Type help.");
   } else {

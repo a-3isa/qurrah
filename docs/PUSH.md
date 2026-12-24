@@ -14,9 +14,9 @@ Nothing is sent without credentials: the notifications are still saved and show 
 
 | | |
 |---|---|
-| Project | `school-platform-eg` ("School Platform"), Spark (free) plan |
-| Android app | `school.platform.parent_app` |
-| iOS app | `school.platform.parentApp` |
+| Project | `school-platform-eg` ("Qurrah"; the ID itself can never change), Spark (free) plan |
+| Android app | `com.qurrah.parent` |
+| iOS app | `com.qurrah.parent` |
 | Console | https://console.firebase.google.com/project/school-platform-eg |
 
 The app's own settings are in `apps/parent/lib/firebase_options.dart` and `apps/parent/android/app/google-services.json`. They are public identifiers (they ship inside every copy of the app), so they are committed. Run `flutterfire configure --project=school-platform-eg --platforms=android,ios` again if an app is added or renamed.

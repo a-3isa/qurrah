@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "school.platform.parent_app"
+    namespace = "com.qurrah.parent"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -19,7 +19,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "school.platform.parent_app"
+        applicationId = "com.qurrah.parent"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

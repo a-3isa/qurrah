@@ -1,8 +1,8 @@
-# School Platform
+# Qurrah
 
 Attendance and school–parent communication for private schools in Egypt: a NestJS API, a staff dashboard, a parent mobile app, and ESP32 readers that take attendance from BLE smart bands.
 
-[![CI](https://github.com/a-3isa/school-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/a-3isa/school-system/actions/workflows/ci.yml)
+[![CI](https://github.com/a-3isa/qurrah/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/a-3isa/qurrah/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/language-TypeScript-3178c6.svg)
 
 ## Overview
@@ -75,8 +75,8 @@ flowchart LR
 ### Install and configure
 
 ```bash
-git clone https://github.com/a-3isa/school-system.git
-cd school-system
+git clone https://github.com/a-3isa/qurrah.git
+cd qurrah
 npm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
