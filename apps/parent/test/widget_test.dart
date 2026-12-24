@@ -5,15 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:parent_app/api.dart';
-import 'package:parent_app/main.dart';
-import 'package:parent_app/push.dart';
-import 'package:parent_app/screens/home.dart';
-import 'package:parent_app/settings.dart';
-import 'package:parent_app/socket.dart';
-import 'package:parent_app/strings.dart';
-import 'package:parent_app/theme.dart';
-import 'package:parent_app/widgets.dart';
+import 'package:qurrah/api.dart';
+import 'package:qurrah/main.dart';
+import 'package:qurrah/push.dart';
+import 'package:qurrah/screens/home.dart';
+import 'package:qurrah/settings.dart';
+import 'package:qurrah/socket.dart';
+import 'package:qurrah/strings.dart';
+import 'package:qurrah/theme.dart';
+import 'package:qurrah/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> start(WidgetTester tester, Map<String, Object> prefs, [http.Client? client]) async {

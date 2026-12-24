@@ -1,4 +1,4 @@
-name: parent_app
+name: qurrah
 description: "The parent app: a child's school day and notifications, in English and Arabic."
 publish_to: 'none'
 repository: https://github.com/a-3isa/qurrah/tree/main/apps/parent

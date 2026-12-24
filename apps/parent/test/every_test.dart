@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:parent_app/every.dart';
+import 'package:qurrah/every.dart';
 
 void main() {
   void goTo(WidgetTester tester, List<AppLifecycleState> states) {
