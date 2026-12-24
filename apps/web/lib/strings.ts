@@ -4,7 +4,7 @@
 
 export const en = {
   common: {
-    platformName: 'School Platform', loading: 'Loading…', saving: 'Saving…', oneMoment: 'Just a moment…', saved: 'Changes saved.',
+    platformName: 'Qurrah', loading: 'Loading…', saving: 'Saving…', oneMoment: 'Just a moment…', saved: 'Changes saved.',
     justNow: 'Updated just now', secondsAgo: (s: number) => `Updated ${s} s ago`,
     on: 'On', off: 'Off', add: 'Add', remove: 'Remove', cancel: 'Cancel', close: 'Close', back: 'Back', open: 'Open', choose: 'Choose',
     name: 'Name', class: 'Class', email: 'Email', date: 'Date', allClasses: 'All classes', searchName: 'Search by name', timeHint: 'Use 24-hour time, like 14:30',
@@ -578,7 +578,7 @@ const students = (n: number) => arN(n, 'طالب واحد', 'طالبان', 'ط�
 
 export const ar: Dict = {
   common: {
-    platformName: 'منصة المدرسة', loading: 'جارٍ التحميل…', saving: 'جارٍ الحفظ…', oneMoment: 'لحظات من فضلك…', saved: 'تم حفظ التغييرات.',
+    platformName: 'قُرّة', loading: 'جارٍ التحميل…', saving: 'جارٍ الحفظ…', oneMoment: 'لحظات من فضلك…', saved: 'تم حفظ التغييرات.',
     justNow: 'تم التحديث الآن', secondsAgo: (s) => `آخر تحديث منذ ${s} ث`,
     on: 'مفعّل', off: 'متوقف', add: 'إضافة', remove: 'إزالة', cancel: 'إلغاء', close: 'إغلاق', back: 'رجوع', open: 'فتح', choose: 'اختر',
     name: 'الاسم', class: 'الفصل', email: 'البريد الإلكتروني', date: 'التاريخ', allClasses: 'كل الفصول', searchName: 'البحث بالاسم', timeHint: 'اكتبوا الوقت بنظام 24 ساعة، مثل 14:30',

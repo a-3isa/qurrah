@@ -1,4 +1,4 @@
-# School Platform: notes for Claude
+# Qurrah: notes for Claude
 
 A school attendance platform for Egypt's private, language and international schools. Ahmed builds it alone. Read these before changing anything substantial:
 - `docs/SYSTEM.md`: what every part does, in plain words.

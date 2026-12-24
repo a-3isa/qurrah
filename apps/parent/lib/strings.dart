@@ -23,7 +23,7 @@ class S {
   String written(String text) => isAr ? text.split('\n').map((l) => '\u2068$l\u2069').join('\n') : text;
 
   // common
-  String get appName => _('Parent app', 'تطبيق أولياء الأمور');
+  String get appName => _('Qurrah', 'قُرّة');
   /// "Good morning, Dina": by the hour in Cairo, with the parent's first name.
   String greeting(int hour, String? fullName) {
     final first = fullName?.trim().split(RegExp(r'\s+')).first;

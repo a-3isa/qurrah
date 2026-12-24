@@ -60,7 +60,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '23760286035',
     projectId: 'school-platform-eg',
     storageBucket: 'school-platform-eg.firebasestorage.app',
-    iosBundleId: 'school.platform.parentApp',
+    iosBundleId: 'com.qurrah.parent',
   );
 
   static const FirebaseOptions web = FirebaseOptions(

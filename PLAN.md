@@ -1,4 +1,4 @@
-# School Platform — Product Plan & Module Catalog
+# Qurrah — Product Plan & Module Catalog
 
 > **One platform. Every part of school life.**
 > Ahmed Ibrahim Hussien · Cairo, Egypt

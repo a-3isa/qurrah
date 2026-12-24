@@ -49,8 +49,8 @@ The keys in `apps/parent/lib/firebase_options.dart` and `apps/parent/android/app
 Do this once, in the Google Cloud console for the project `school-platform-eg`: **APIs & Services › Credentials**. There is one key for each app (Android, iOS, web). For each:
 
 1. Open the key and choose **Application restrictions**.
-   - **Android key:** *Android apps*, then add the package name `school.platform.parent_app` with the SHA-1 fingerprint of the key that signs the app. Add the debug key's fingerprint as well while testing (`cd apps/parent/android && ./gradlew signingReport`), and the Play Store signing key's fingerprint once the app is published (Play Console › App integrity).
-   - **iOS key:** *iOS apps*, then add the bundle ID `school.platform.parentApp`.
+   - **Android key:** *Android apps*, then add the package name `com.qurrah.parent` with the SHA-1 fingerprint of the key that signs the app. Add the debug key's fingerprint as well while testing (`cd apps/parent/android && ./gradlew signingReport`), and the Play Store signing key's fingerprint once the app is published (Play Console › App integrity).
+   - **iOS key:** *iOS apps*, then add the bundle ID `com.qurrah.parent`.
    - **Web key:** *Websites*, then add the parent web app's address (the same one you put in `CORS_ORIGINS`) and, while testing, `http://localhost:*`.
 2. Under **API restrictions**, choose *Restrict key* and tick only what that app needs: **Firebase Installations API**, **Firebase Cloud Messaging API** (and **FCM Registration API**). Leave everything else unticked.
 3. Save. Keys take a few minutes to change. Then install the app on a phone and sign in; if registering for push now fails with "API key not valid", a restriction is too tight: the console's *Credentials* page and the app's log say which service was refused.

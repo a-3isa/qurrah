@@ -1,10 +1,10 @@
 {
-  "name": "school-platform",
+  "name": "qurrah",
   "private": true,
   "description": "School attendance and communication platform: NestJS API, Next.js staff dashboard, Flutter parent app and ESP32 smart band readers.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/a-3isa/school-system.git"
+    "url": "git+https://github.com/a-3isa/qurrah.git"
   },
   "author": "Ahmed Ibrahim Hussien (https://github.com/a-3isa)",
   "license": "UNLICENSED",

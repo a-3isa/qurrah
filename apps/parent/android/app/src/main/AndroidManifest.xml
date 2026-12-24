@@ -2,7 +2,7 @@
     <!-- Android 13 and later ask the parent before showing push notifications. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="parent_app"
+        android:label="Qurrah"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher">
