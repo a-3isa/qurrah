@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { minutes, nowCairo, put, timeCairo, todayCairo } from '@/lib/api';
-import { useAction, useApi, useEvery } from '@/lib/hooks';
+import { useAction, useApi, useEvery, useUnsaved } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { startingStatus } from '@/lib/register';
 import { has, useSession } from '@/lib/session';
@@ -32,6 +32,7 @@ export function AttendanceList({ classId, periodId, date, crumb, onUnsaved }: { 
   const [noting, setNoting] = useState<{ id: string; name: string } | null>(null);
   const [chosen, setChosen] = useState<Record<string, Status>>({});
   const unsaved = Object.keys(chosen).length > 0;
+  useUnsaved(unsaved, t.common.leaveUnsaved);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onUnsaved?.(unsaved), [unsaved]);
   /** The row order shown last; kept once the teacher has tapped anyone, so nothing jumps under their finger. */

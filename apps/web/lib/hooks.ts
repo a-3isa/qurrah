@@ -91,3 +91,26 @@ export function useAction() {
   }, []);
   return { busy, error, run, setError };
 }
+
+/**
+ * While `on` is true, asks `question` before a link leaves the page, and lets the browser ask before the tab closes.
+ * shortcut: the browser's Back button is not caught; Next has no hook for it.
+ */
+export function useUnsaved(on: boolean, question: string) {
+  useEffect(() => {
+    if (!on) return;
+    const closing = (e: BeforeUnloadEvent) => e.preventDefault();
+    // On window, in the capture phase: before Next's own link handler sees the click.
+    const clicked = (e: MouseEvent) => {
+      if (!(e.target as Element).closest('a[href]') || window.confirm(question)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('beforeunload', closing);
+    window.addEventListener('click', clicked, true);
+    return () => {
+      window.removeEventListener('beforeunload', closing);
+      window.removeEventListener('click', clicked, true);
+    };
+  }, [on, question]);
+}

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { patch, post } from '@/lib/api';
-import { useAction, useApi } from '@/lib/hooks';
+import { useAction, useApi, useUnsaved } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { ReportCardSheet } from '@/components/ReportCardSheet';
@@ -26,10 +26,12 @@ export default function ReportCardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, !!d]);
 
+  const saved = (key: string): string => (key === 'ct' ? d.comments.classTeacher : key === 'pr' ? d.comments.principal : d.comments.subjects[key.slice(2)]) ?? '';
+  useUnsaved(!!d && Object.keys(texts).some((key) => texts[key] !== saved(key)), t.common.leaveUnsaved);
+
   if (!d) return <ErrorNote error={card.error && x(card.error)} />;
   const s = d.snapshot;
   const published = d.status === 'PUBLISHED';
-  const saved = (key: string) => (key === 'ct' ? d.comments.classTeacher : key === 'pr' ? d.comments.principal : d.comments.subjects[key.slice(2)]) ?? '';
 
   async function saveComment(key: string) {
     const text = texts[key] ?? '';

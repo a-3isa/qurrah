@@ -1,7 +1,7 @@
 'use client';
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { del, post, put } from '@/lib/api';
-import { useAction, useApi } from '@/lib/hooks';
+import { useAction, useApi, useUnsaved } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { AssessmentModal, isExam } from '@/components/AssessmentModal';
@@ -48,6 +48,9 @@ export default function GradebookPage() {
 
   const dirty = students.flatMap((s) => assessments.filter((a) => norm(cellOf(s, a)) !== norm(fromMark(s.marks[a.id]))).map((a) => ({ s, a })));
   const anyInvalid = dirty.some(({ s, a }) => invalid(cellOf(s, a), a));
+
+  useUnsaved(dirty.length > 0, t.common.leaveUnsaved);
+  const mayLeave = () => !dirty.length || window.confirm(t.common.leaveUnsaved);
 
   function setCell(s: any, a: any, c: Cell) {
     setEdits((e) => ({ ...e, [key(s.id, a.id)]: c }));
@@ -98,10 +101,10 @@ export default function GradebookPage() {
 
   const chooser = (
     <div className="toolbar">
-      <select className="input" aria-label={t.acad.pick} value={pair ? `${pair.classId}:${pair.subjectId}` : ''} onChange={(e) => setPairKey(e.target.value)} style={{ maxWidth: 280 }}>
+      <select className="input" aria-label={t.acad.pick} value={pair ? `${pair.classId}:${pair.subjectId}` : ''} onChange={(e) => mayLeave() && setPairKey(e.target.value)} style={{ maxWidth: 280 }}>
         {list.map((p) => <option key={`${p.classId}:${p.subjectId}`} value={`${p.classId}:${p.subjectId}`}>{x(`${p.className} · ${subject({ name: p.subjectName, nameAr: p.subjectNameAr })}`)}</option>)}
       </select>
-      <Tabs label={t.acad.pick} value={term} onChange={(v) => setTermSel(v)} items={[['1', t.acad.term(1)], ['2', t.acad.term(2)]]} />
+      <Tabs label={t.acad.pick} value={term} onChange={(v) => mayLeave() && setTermSel(v)} items={[['1', t.acad.term(1)], ['2', t.acad.term(2)]]} />
     </div>
   );
 
