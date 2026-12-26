@@ -271,7 +271,7 @@ export const en = {
     answer: { GIVEN: '✓ Agreed', DECLINED: '✕ Declined', WAITING: '– Waiting' } as Record<string, string>,
     student: 'Student', answerCol: 'Answer', signedBy: 'Signed by', noteCol: 'Note', copyWaiting: 'Copy phone numbers of those waiting', copied: (n: number) => `${n === 1 ? '1 number' : `${n} numbers`} copied`, everyoneAnswered: 'Everyone has answered.',
     deadline: (when: string) => `Answers close ${when}`, onDate: (d: string) => `on ${d}`,
-    headcount: 'Headcount', headcountSub: 'Tap a student when they leave, and again when they are back.', onBus: (n: number, t: number) => `On the bus ${n} of ${t}`, backN: (n: number, t: number) => `Back ${n} of ${t}`,
+    headcount: 'Headcount', headcountSub: 'Tap a student when they leave, and again when they are back.', notBackConfirm: (name: string) => `Mark ${name} as not back yet?`, onBus: (n: number, t: number) => `On the bus ${n} of ${t}`, backN: (n: number, t: number) => `Back ${n} of ${t}`,
     left: 'On the bus', back: 'Back', headcountDay: 'Headcount is taken on the day of the trip.', nobodyGoing: 'No student has permission yet.', headcountToday: 'Take the headcount',
     // ---- events
     newEvent: 'New event', editEvent: 'Edit event', noEvents: 'No events here', noEventsSub: 'Write one for the school, some classes or a club, then publish it.',
@@ -850,7 +850,7 @@ export const ar: Dict = {
     answer: { GIVEN: '✓ موافق', DECLINED: '✕ غير موافق', WAITING: '– بانتظار الرد' },
     student: 'الطالب', answerCol: 'الرد', signedBy: 'وقّع', noteCol: 'ملاحظة', copyWaiting: 'نسخ أرقام هواتف من لم يردّوا', copied: (n) => `تم نسخ ${arN(n, 'رقم واحد', 'رقمين', 'أرقام', 'رقمًا', 'رقم')}`, everyoneAnswered: 'ردّ الجميع.',
     deadline: (when) => `تُغلق الردود ${when}`, onDate: (d) => `يوم ${d}`,
-    headcount: 'العدّ', headcountSub: 'المسوا اسم الطالب عند انطلاقه، ثم مرة أخرى عند عودته.', onBus: (n, t) => `في الحافلة ${n} من ${t}`, backN: (n, t) => `عادوا ${n} من ${t}`,
+    headcount: 'العدّ', headcountSub: 'المسوا اسم الطالب عند انطلاقه، ثم مرة أخرى عند عودته.', notBackConfirm: (name) => `هل تودّون إلغاء تسجيل عودة ${name}؟`, onBus: (n, t) => `في الحافلة ${n} من ${t}`, backN: (n, t) => `عادوا ${n} من ${t}`,
     left: 'في الحافلة', back: 'عاد', headcountDay: 'يُؤخذ العدّ في يوم الرحلة.', nobodyGoing: 'لم يوافق أي طالب بعد.', headcountToday: 'أخذ العدّ',
     // ---- events
     newEvent: 'فعالية جديدة', editEvent: 'تعديل الفعالية', noEvents: 'لا توجد فعاليات هنا', noEventsSub: 'اكتبوا فعالية للمدرسة أو لبعض الفصول أو لنادٍ، ثم انشروها.',

@@ -220,6 +220,9 @@ describe('Activities: trips and permission slips (e2e)', () => {
       count = await svc().headcount(leaderUser, schoolId, id.trip);
       expect(count).toEqual(expect.objectContaining({ going: 1, left: 1, back: 1 }));
       expect(count.rows[0].name).toBe('Salma Test');
+      // "Back" was a slip: marking that she left again takes it away.
+      await svc().takeHeadcount(leaderUser, schoolId, id.trip, { studentId: id.Salma, leg: 'LEFT' }, afternoon);
+      expect(await svc().headcount(leaderUser, schoolId, id.trip)).toEqual(expect.objectContaining({ going: 1, left: 1, back: 0 }));
       await stranger.get(`/api/trips/${id.trip}/headcount`).expect(403);
     });
 
