@@ -252,6 +252,14 @@ describe('Phase 1 core (e2e)', () => {
     // Other staff see the photo, not the papers.
     await admin.post('/api/staff', { name: 'Nadia Nurse', role: 'NURSE', email: 'nurse@nv.eg', password: 'nurse-pass-1' }).expect(201);
     const nurse = as(await login('nurse@nv.eg', 'nurse-pass-1'));
+    // Identity numbers are for Student Affairs, medical notes also for the nurse; the rest of the staff get neither.
+    await admin.post('/api/staff', { name: 'Adel Accounts', role: 'ACCOUNTANT', email: 'accounts@nv.eg', password: 'accounts-pass-1' }).expect(201);
+    const accountant = as(await login('accounts@nv.eg', 'accounts-pass-1'));
+    for (const [who, sees] of [[admin, ['nationalId', 'passportNo', 'medicalNotes']], [nurse, ['medicalNotes']], [accountant, []]] as const) {
+      const one = (await who.get(`/api/students/${omar.body.id}`).expect(200)).body;
+      const listed = (await who.get('/api/students').expect(200)).body.find((s: any) => s.id === omar.body.id);
+      for (const s of [one, listed]) expect(['nationalId', 'passportNo', 'medicalNotes'].filter((k) => k in s)).toEqual(sees);
+    }
     await nurse.get(`/api/students/${omar.body.id}/files/${newPhoto.id}`).expect(200);
     await nurse.get(`/api/students/${omar.body.id}/files/${vaccines.id}`).expect(200);
     await nurse.get(`/api/students/${omar.body.id}/files/${cert.id}`).expect(403);

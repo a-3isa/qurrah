@@ -66,7 +66,8 @@ export default function StudentPage() {
     [t.enrol.gender.replace(' *', ''), s.gender ? (s.gender === 'MALE' ? t.enrol.boy : t.enrol.girl) : ''],
     [t.enrol.dob.replace(' *', ''), s.dateOfBirth ? <bdi dir="ltr">{s.dateOfBirth.slice(0, 10)}</bdi> : ''],
     [t.enrol.nationality.replace(' *', ''), nation],
-    [s.nationality === 'EG' || !s.passportNo ? t.enrol.nationalId.replace(' *', '') : t.enrol.passport, <bdi key="id" dir="ltr" className="mono">{s.nationalId ?? s.passportNo ?? ''}</bdi>],
+    // The API leaves these out for staff who may not see them: no row at all, so nobody reads "—" as "none".
+    ...('nationalId' in s ? [[s.nationality === 'EG' || !s.passportNo ? t.enrol.nationalId.replace(' *', '') : t.enrol.passport, <bdi key="id" dir="ltr" className="mono">{s.nationalId ?? s.passportNo ?? ''}</bdi>] as [string, ReactNode]] : []),
     [t.enrol.placeOfBirth, s.placeOfBirth],
     [t.enrol.religion, s.religion ? t.enrol.religions[s.religion] : ''],
     [t.enrol.enrolledOn, s.enrolledOn ? <bdi dir="ltr">{s.enrolledOn.slice(0, 10)}</bdi> : ''],
@@ -74,7 +75,7 @@ export default function StudentPage() {
     [t.enrol.address, s.address],
     [t.enrol.bloodType, s.bloodType],
     [t.enrol.allergies, s.allergies],
-    [t.enrol.medical, s.medicalNotes],
+    ...('medicalNotes' in s ? [[t.enrol.medical, s.medicalNotes] as [string, ReactNode]] : []),
     [t.enrol.secEmergency, emergency ? x(emergency) : ''],
   ];
   const dayLabel = (d: string) => (d === today ? t.student.today : `${d.slice(8, 10)}/${d.slice(5, 7)}`);

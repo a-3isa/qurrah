@@ -262,20 +262,31 @@ export class StudentsService {
   }
 }
 
+/**
+ * National and passport numbers are for Student Affairs, medical notes also for the nurse: the rule the papers follow
+ * (canOpen in files.ts). A hidden field is left out, not blanked, so the screen can tell "none" from "not for you".
+ */
+function visibleTo<T extends { nationalId: unknown; passportNo: unknown; medicalNotes: unknown }>(role: Role, student: T) {
+  if (role === Role.SCHOOL_ADMIN) return student;
+  const { nationalId: _nationalId, passportNo: _passportNo, medicalNotes, ...rest } = student;
+  return role === Role.NURSE ? { ...rest, medicalNotes } : rest;
+}
+
 @Controller('students')
 export class StudentsController {
   constructor(private readonly students: StudentsService) {}
 
   @Roles(...SCHOOL_WIDE)
   @Get()
-  list(@SchoolId() schoolId: string, @Query('classId') classId?: string, @Query('q') q?: string, @Query('active') active?: string) {
-    return this.students.list(schoolId, { classId, q, active: active === undefined ? undefined : active === 'true' });
+  async list(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Query('classId') classId?: string, @Query('q') q?: string, @Query('active') active?: string) {
+    const students = await this.students.list(schoolId, { classId, q, active: active === undefined ? undefined : active === 'true' });
+    return students.map((s) => visibleTo(user.role, s));
   }
 
   @Roles(...SCHOOL_WIDE)
   @Get(':id')
-  get(@SchoolId() schoolId: string, @Param('id') id: string) {
-    return this.students.get(schoolId, id);
+  async get(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string) {
+    return visibleTo(user.role, await this.students.get(schoolId, id));
   }
 
   @Roles(Role.SCHOOL_ADMIN)
