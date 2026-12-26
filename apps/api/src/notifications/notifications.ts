@@ -42,9 +42,10 @@ export class NotificationsService {
     private readonly push: PushSender,
   ) {}
 
-  async notify(items: NewNotification[]) {
+  /** Pass `db` to write them in the caller's transaction, so what they report and the message are saved together or not at all. */
+  async notify(items: NewNotification[], db: Prisma.TransactionClient = this.prisma) {
     if (!items.length) return 0;
-    const { count } = await this.prisma.notification.createMany({ data: items });
+    const { count } = await db.notification.createMany({ data: items });
     return count;
   }
 

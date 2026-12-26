@@ -154,8 +154,11 @@ export class ExcusesService {
     if (!notice) throw new NotFoundException('There is nothing to answer for that day.');
     if (notice.answer) return { answer: notice.answer, alerted: !!notice.alertedAt };
     const answer = dto.knows ? AbsenceAnswer.KNOWS : AbsenceAnswer.DOESNT_KNOW;
-    const { count } = await this.prisma.absenceNotice.updateMany({ where: { studentId, date: notice.date, answer: null }, data: { answer, answeredAt: now, answeredById: user.id } });
-    const raised = count && !dto.knows ? await this.raiseAlert(studentId, dto.date, 'UNKNOWN', now) : false;
+    // "No" and its alert are saved together: a "No" on its own would stop the 15-minute check without telling anyone.
+    const raised = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.absenceNotice.updateMany({ where: { studentId, date: notice.date, answer: null }, data: { answer, answeredAt: now, answeredById: user.id } });
+      return count && !dto.knows ? this.raiseAlert(studentId, dto.date, 'UNKNOWN', now, tx) : false;
+    });
     return { answer, alerted: raised || !!notice.alertedAt };
   }
 
@@ -320,23 +323,23 @@ export class ExcusesService {
   // ---- the "didn't come" alert -----------------------------------------------
 
   /** Tells the dashboard to find the child: an urgent follow-up, and a message to every admin. Once per child per day. */
-  async raiseAlert(studentId: string, date: string, why: AlertReason, now = new Date()) {
+  private async raiseAlert(studentId: string, date: string, why: AlertReason, now: Date, tx: Prisma.TransactionClient) {
     if ((await atSchool(this.prisma, [{ studentId, date: dbDate(date) }])).size) return false;
-    const locked = await this.prisma.absenceNotice.updateMany({ where: { studentId, date: dbDate(date), alertedAt: null }, data: { alertedAt: now } });
+    const locked = await tx.absenceNotice.updateMany({ where: { studentId, date: dbDate(date), alertedAt: null }, data: { alertedAt: now } });
     if (!locked.count) return false;
-    await this.alertFor([{ studentId, date: dbDate(date) }], why);
+    await this.alertFor([{ studentId, date: dbDate(date) }], why, tx);
     return true;
   }
 
   /** For notices just locked (alertedAt set): a follow-up for Student Affairs, and an urgent message to each admin. */
-  private async alertFor(locked: { studentId: string; date: Date }[], why: AlertReason) {
+  private async alertFor(locked: { studentId: string; date: Date }[], why: AlertReason, tx: Prisma.TransactionClient) {
     if (!locked.length) return;
-    const students = await this.prisma.student.findMany({
+    const students = await tx.student.findMany({
       where: { id: { in: [...new Set(locked.map((l) => l.studentId))] } },
       include: { class: { select: { name: true } }, guardians: { include: { user: { select: { name: true, phone: true } } } } },
     });
     const byId = new Map(students.map((s) => [s.id, s]));
-    const admins = await this.prisma.user.findMany({
+    const admins = await tx.user.findMany({
       where: { schoolId: { in: [...new Set(students.map((s) => s.schoolId))] }, role: Role.SCHOOL_ADMIN, active: true },
       select: { id: true, schoolId: true },
     });
@@ -359,8 +362,8 @@ export class ExcusesService {
         });
       }
     }
-    await this.prisma.attendanceException.createMany({ data: exceptions, skipDuplicates: true });
-    await this.notifications.notify(messages);
+    await tx.attendanceException.createMany({ data: exceptions, skipDuplicates: true });
+    await this.notifications.notify(messages, tx);
   }
 
   /** Every minute: sets off the alert for a question left unanswered too long, and closes alerts for children who turned up. */
@@ -372,15 +375,19 @@ export class ExcusesService {
     });
     const here = await atSchool(this.prisma, waiting);
     const missing = waiting.filter((n) => !here.has(atSchoolKey(n.studentId, n.date)));
-    // Locking every due notice in one statement means each alert still goes once.
-    const due = missing.length
-      ? await this.prisma.$queryRaw<{ studentId: string; date: Date }[]>`
+    // Locking every due notice in one statement means each alert still goes once; a failure undoes the lock, so the next minute tries again.
+    let asked = 0;
+    if (missing.length) {
+      await this.prisma.$transaction(async (tx) => {
+        const due = await tx.$queryRaw<{ studentId: string; date: Date }[]>`
           UPDATE "AbsenceNotice" AS n SET "alertedAt" = (${now}::timestamptz AT TIME ZONE 'UTC')
           FROM (VALUES ${Prisma.join(missing.map((m) => Prisma.sql`(${m.studentId}, ${isoDate(m.date)}::date)`))}) AS v(student, day)
           WHERE n."studentId" = v.student AND n."date" = v.day AND n."answer" IS NULL AND n."alertedAt" IS NULL
-          RETURNING n."studentId", n."date"`
-      : [];
-    await this.alertFor(due, 'NO_ANSWER');
+          RETURNING n."studentId", n."date"`;
+        await this.alertFor(due, 'NO_ANSWER', tx);
+        asked = due.length;
+      });
+    }
 
     const open = await this.prisma.attendanceException.findMany({ where: { type: ExceptionType.ABSENT_UNKNOWN, status: ExceptionStatus.OPEN, studentId: { not: null } } });
     const seenOn = await atSchool(this.prisma, open.map((e) => ({ studentId: e.studentId!, date: e.date })));
@@ -419,7 +426,7 @@ export class ExcusesService {
         }),
       );
     }
-    return { asked: due.length, open: open.length };
+    return { asked, open: open.length };
   }
 }
 

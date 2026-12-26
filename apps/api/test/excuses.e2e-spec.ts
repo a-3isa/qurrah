@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Client, login, ownerClient, queriesDuring, startApp, kid, PNG } from './helpers';
 import { AttendanceService } from '../src/attendance/attendance.service';
+import { NotificationsService } from '../src/notifications/notifications';
 import { ExcusesService, ALERT_AFTER_MINUTES } from '../src/excuses/excuses';
 
 const shift = (d: string, days: number) => new Date(Date.parse(`${d}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
@@ -326,6 +327,47 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
       await admin.get('/api/excuses').expect(403);
       await mona.get(`/api/parent/children/${ids.Layla}/excuses`).expect(403);
       await owner.put(`/api/owner/schools/${schoolId}/modules/attendance`, { enabled: true }).expect(200);
+    });
+  });
+
+  describe('when saving the messages fails half way', () => {
+    const child = async (code: string, name: string) => {
+      const email = `${code.toLowerCase()}@ex.test.eg`;
+      const id = (await admin.post('/api/students', { ...(await kid(admin)), code, firstName: name, lastName: 'Test', classId, parent: { relation: 'MOTHER', name: 'Mother', email, password: 'parent-pass' } }).expect(201)).body.id as string;
+      return { id, parent: await login(app, email, 'parent-pass'), parentId: (await prisma.user.findFirstOrThrow({ where: { email } })).id };
+    };
+    const failOnce = () => jest.spyOn(app.get(NotificationsService), 'notify').mockRejectedValueOnce(new Error('database down'));
+    const urgent = (name: string) => prisma.notification.count({ where: { schoolId, type: 'attendance.urgentAbsence', title: { contains: name } } });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('asks the parents, and later alerts the school, on the next run and once', async () => {
+      const { id, parentId } = await child('X20', 'Hadi');
+      await svc().sendAbsenceNotices();
+      await mark(id, 'ABSENT');
+      failOnce();
+      await expect(svc().sendAbsenceNotices()).rejects.toThrow('database down');
+      await svc().sendAbsenceNotices();
+      await svc().sendAbsenceNotices();
+      expect(await prisma.notification.count({ where: { userId: parentId, type: 'attendance.absentCheck' } })).toBe(1);
+
+      const later = new Date(Date.now() + (ALERT_AFTER_MINUTES + 1) * MIN);
+      failOnce();
+      await expect(excuses().checkAlerts(later)).rejects.toThrow('database down');
+      await excuses().checkAlerts(later);
+      await excuses().checkAlerts(later);
+      expect(await urgent('Hadi Test')).toBe(1);
+      expect(await prisma.attendanceException.count({ where: { studentId: id, type: 'ABSENT_UNKNOWN' } })).toBe(1);
+    });
+
+    it('does not keep a “No” whose alert was not sent', async () => {
+      const { id, parent } = await child('X21', 'Judy');
+      await mark(id, 'ABSENT');
+      await svc().sendAbsenceNotices();
+      failOnce();
+      await parent.post(`/api/parent/children/${id}/absence-check`, { date: today, knows: false }).expect(500);
+      const again = await parent.post(`/api/parent/children/${id}/absence-check`, { date: today, knows: false }).expect(201);
+      expect(again.body).toEqual({ answer: 'DOESNT_KNOW', alerted: true });
+      expect(await urgent('Judy Test')).toBe(1);
     });
   });
 });

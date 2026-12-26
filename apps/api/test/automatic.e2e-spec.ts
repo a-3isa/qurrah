@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Client, login, ownerClient, queriesDuring, startApp, KID, kid } from './helpers';
 import { AttendanceEvaluator } from '../src/devices/evaluator';
+import { NotificationsService } from '../src/notifications/notifications';
 import { localParts } from '../src/common/time';
 import { rulesFor } from '../src/devices/rules';
 
@@ -191,6 +192,36 @@ describe('Automatic attendance (e2e)', () => {
     expect(ex.body.map((e: any) => e.student.firstName)).toEqual(['Salma']);
     const adminNotes = await admin.get('/api/notifications').expect(200);
     expect(adminNotes.body.some((n: any) => n.type === 'attendance.left')).toBe(true);
+  });
+
+  /** Salma goes out again: forgets what the last check wrote about it. */
+  const salmaLeavesAgain = async () => {
+    await prisma.gatePresence.updateMany({ where: { studentId: ids.Salma }, data: { leftAt: null } });
+    await prisma.attendanceException.deleteMany({ where: { studentId: ids.Salma, type: 'LEFT_EARLY' } });
+    await prisma.notification.deleteMany({ where: { schoolId, type: 'attendance.left' } });
+  };
+  const toldLeft = async (email: string) => prisma.notification.count({ where: { userId: (await prisma.user.findUniqueOrThrow({ where: { email } })).id, type: 'attendance.left' } });
+
+  it('tells the parent a child left on the next run when saving the message fails', async () => {
+    await salmaLeavesAgain();
+    const notifications = app.get(NotificationsService);
+    const real = notifications.notify.bind(notifications);
+    let broken = true;
+    const spy = jest.spyOn(notifications, 'notify').mockImplementation(async (...args: Parameters<typeof real>) => {
+      if (broken && args[0].some((n) => n.type === 'attendance.left')) {
+        broken = false;
+        throw new Error('database down');
+      }
+      return real(...args);
+    });
+    try {
+      for (let i = 0; i < 3; i++) await app.get(AttendanceEvaluator).tick(new Date(end.getTime() + 5 * MIN));
+    } finally {
+      spy.mockRestore();
+    }
+    expect(broken).toBe(false); // the first run did fail
+    expect(await toldLeft('p201200000002@test.eg')).toBe(1);
+    expect(await toldLeft('admin@auto.eg')).toBe(1);
   });
 
   it('flags low strap batteries once', async () => {
