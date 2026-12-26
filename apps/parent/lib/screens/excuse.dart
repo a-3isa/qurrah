@@ -158,7 +158,12 @@ class _ExcuseScreenState extends State<ExcuseScreen> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;
+    if (bytes.length > maxFileBytes) {
+      setState(() => _error = S.of(context).fileTooBig);
+      return;
+    }
     setState(() {
+      _error = null;
       _fileName = file.name;
       _fileBytes = bytes;
     });

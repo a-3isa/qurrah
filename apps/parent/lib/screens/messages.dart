@@ -11,7 +11,20 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'home.dart';
 
-const _maxBytes = 5 * 1024 * 1024;
+bool _isImage(Uint8List b) =>
+    (b.length > 3 && b[0] == 0xff && b[1] == 0xd8) || (b.length > 4 && b[0] == 0x89 && b[1] == 0x50) || (b.length > 12 && b[0] == 0x52 && b[1] == 0x49);
+
+/// Asks where to keep a PDF from the school and saves it there, to open with the phone's own reader.
+Future<void> _savePdf(BuildContext context, Uint8List bytes) async {
+  final s = S.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final saved = await FilePicker.saveFile(fileName: 'attachment.pdf', bytes: bytes, mimeType: 'application/pdf');
+    if (saved != null) messenger.showSnackBar(SnackBar(content: Text(s.pdfSaved)));
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(s.attachmentFailed)));
+  }
+}
 
 /// What the school sent: announcements and polls, and the parent's conversations with teachers.
 class MessagesTab extends StatefulWidget {
@@ -27,11 +40,10 @@ class _MessagesTabState extends State<MessagesTab> {
   String _segment = 'news';
   List<Map<String, dynamic>> _announcements = [];
   List<Map<String, dynamic>> _polls = [];
-  List<Map<String, dynamic>> _threads = [];
   bool _loaded = false;
   String? _error;
   late final Every _every;
-  StreamSubscription<Map<String, dynamic>>? _live;
+  final _live = <StreamSubscription<dynamic>>[];
 
   bool get _chat => widget.data.has('messaging', 'chat');
   bool get _pollsOn => widget.data.has('messaging', 'polls');
@@ -42,7 +54,13 @@ class _MessagesTabState extends State<MessagesTab> {
     _load();
     _every = Every(const Duration(minutes: 1), _load, active: () => widget.data.tab == 'messages');
     // A new message changes the list at once, without waiting for the minute.
-    if (_chat) _live = widget.data.chat.messages.listen((_) => _load());
+    if (_chat) {
+      _live.add(widget.data.chat.messages.listen((_) => _load()));
+      // What arrived while the connection was down was never pushed: fetch it once it is back.
+      _live.add(widget.data.chat.connection.listen((up) {
+        if (up) _load();
+      }));
+    }
     widget.data.addListener(_maybeOpen);
   }
 
@@ -50,7 +68,9 @@ class _MessagesTabState extends State<MessagesTab> {
   void dispose() {
     widget.data.removeListener(_maybeOpen);
     _every.cancel();
-    _live?.cancel();
+    for (final l in _live) {
+      l.cancel();
+    }
     super.dispose();
   }
 
@@ -76,16 +96,16 @@ class _MessagesTabState extends State<MessagesTab> {
 
   Future<void> _load() async {
     try {
+      final threads = _chat ? widget.data.loadThreads() : Future<void>.value();
       final r = await Future.wait<List<dynamic>>([
         widget.api.announcements(),
         _pollsOn ? widget.api.polls() : Future.value(const <dynamic>[]),
-        _chat ? widget.api.threads() : Future.value(const <dynamic>[]),
+        threads.then((_) => const <dynamic>[]),
       ]);
       if (!mounted) return;
       setState(() {
         _announcements = r[0].cast<Map<String, dynamic>>();
         _polls = r[1].cast<Map<String, dynamic>>();
-        _threads = r[2].cast<Map<String, dynamic>>();
         _loaded = true;
         _error = null;
       });
@@ -99,7 +119,6 @@ class _MessagesTabState extends State<MessagesTab> {
     }
   }
 
-  int get _unreadChats => _threads.fold(0, (n, t) => n + (t['unread'] as int? ?? 0));
   int get _unreadNews => _announcements.where((a) => a['readAt'] == null).length;
 
   @override
@@ -121,7 +140,7 @@ class _MessagesTabState extends State<MessagesTab> {
             _Segments(
               selected: _segment,
               onPick: (v) => setState(() => _segment = v),
-              items: [('news', s.newsTab, _unreadNews), ('chats', s.chatsTab, _unreadChats)],
+              items: [('news', s.newsTab, _unreadNews), ('chats', s.chatsTab, widget.data.unreadChats)],
             ),
             const SizedBox(height: 14),
           ],
@@ -160,8 +179,8 @@ class _MessagesTabState extends State<MessagesTab> {
         },
       ),
       const SizedBox(height: 14),
-      if (_threads.isEmpty && _error == null) EmptyState(icon: Icons.forum_outlined, title: s.noChats),
-      for (final t in _threads) ...[
+      if (widget.data.threads.isEmpty && _error == null) EmptyState(icon: Icons.forum_outlined, title: s.noChats),
+      for (final t in widget.data.threads) ...[
         _ThreadTile(
           thread: t,
           onTap: () async {
@@ -277,9 +296,6 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
     if (widget.a['hasFile'] == true) _file = widget.api.bytes('/parent/announcements/$id/file');
   }
 
-  static bool _isImage(Uint8List b) =>
-      (b.length > 3 && b[0] == 0xff && b[1] == 0xd8) || (b.length > 4 && b[0] == 0x89 && b[1] == 0x50) || (b.length > 12 && b[0] == 0x52 && b[1] == 0x49);
-
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -297,10 +313,10 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
               final bytes = snap.data;
-              if (bytes == null) return const SizedBox.shrink();
+              if (bytes == null) return ErrorBox(s.attachmentFailed);
               return _isImage(bytes)
                   ? ClipRRect(borderRadius: BorderRadius.circular(Brand.radius), child: Image.memory(bytes, fit: BoxFit.contain))
-                  : HelpBox(title: s.attachment, text: s.pdfAttachment);
+                  : OutlinedButton.icon(onPressed: () => _savePdf(context, bytes), icon: const Icon(Icons.picture_as_pdf_outlined), label: Text(s.savePdf));
             },
           ),
         if (a['priority'] == 'EMERGENCY') Text(s.urgent, style: TextStyle(color: c.aFg, fontWeight: FontWeight.w700)),
@@ -470,7 +486,7 @@ class _ThreadTile extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.staffName(thread['staff'] as Map<String, dynamic>), style: TextStyle(fontSize: 16, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600)),
+              Text(s.contactName(thread['staff'] as Map<String, dynamic>), style: TextStyle(fontSize: 16, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600)),
               Text(s.aboutChild(child['firstName'] as String), style: TextStyle(fontSize: 12, color: c.ink3)),
               if (last != null) ...[
                 const SizedBox(height: 4),
@@ -570,7 +586,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
                       child: Row(children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(k['role'] == 'SCHOOL_ADMIN' ? s.studentAffairs : s.staffName(k), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                            Text(s.contactName(k), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                             Text(
                               [if (k['homeroom'] == true) s.classTeacher, ...(k['subjects'] as List).cast<String>()].join(' · '),
                               style: TextStyle(fontSize: 13, color: c.ink2),
@@ -632,7 +648,11 @@ class _ChatScreenState extends State<ChatScreen> {
       final m = Map<String, dynamic>.from(e['message'] as Map);
       if (!mounted) return;
       setState(() => _merge([m]));
-      if (m['senderId'] != _me) widget.api.readThread(_id).catchError((_) {});
+      if (m['senderId'] != _me) _markRead();
+    }));
+    // What was sent while the connection was down was never pushed: fetch it once it is back.
+    _subs.add(widget.data.chat.connection.listen((up) {
+      if (up) _load();
     }));
     _subs.add(widget.data.chat.reads.listen((e) {
       if (e['threadId'] != _id || !mounted) return;
@@ -674,9 +694,31 @@ class _ChatScreenState extends State<ChatScreen> {
         _first = false;
         _error = null;
       });
-      widget.api.readThread(_id).catchError((_) {});
+      _markRead();
     } catch (e) {
       if (mounted) setState(() => _error = S.of(context).apiError(e));
+    }
+  }
+
+  /// Tells the school it was read, then refreshes the unread count on the Messages tab.
+  Future<void> _markRead() async {
+    try {
+      await widget.api.readThread(_id);
+      await widget.data.loadThreads();
+    } catch (_) {
+      // Not worth interrupting a conversation for.
+    }
+  }
+
+  Future<void> _openFile(Map<String, dynamic> m) async {
+    final bytes = await widget.api.bytes('/threads/$_id/messages/${m['id']}/file');
+    if (!mounted) return;
+    if (bytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.of(context).attachmentFailed)));
+    } else if (_isImage(bytes)) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _PhotoScreen(bytes: bytes)));
+    } else {
+      await _savePdf(context, bytes);
     }
   }
 
@@ -694,7 +736,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;
-    if (bytes.length > _maxBytes) {
+    if (bytes.length > maxFileBytes) {
       setState(() => _error = S.of(context).fileTooBig);
       return;
     }
@@ -720,6 +762,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _fileName = null;
         _fileBytes = null;
       });
+      if (_scroll.hasClients) _scroll.jumpTo(0);
     } catch (e) {
       if (mounted) setState(() => _error = S.of(context).apiError(e));
     }
@@ -740,7 +783,7 @@ class _ChatScreenState extends State<ChatScreen> {
         title: staff == null
             ? null
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(staff['role'] == 'SCHOOL_ADMIN' ? s.studentAffairs : s.staffName(staff), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(s.contactName(staff), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 Text(
                   [if (child != null) s.aboutChild(child['firstName'] as String), if (_hours != null) s.officeHours(_hours!['chatFrom'] as String, _hours!['chatTo'] as String)].join(' · '),
                   style: TextStyle(fontSize: 12, color: c.ink2),
@@ -753,10 +796,12 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: ListView(
               controller: _scroll,
+              // From the bottom up: the newest message is what the parent sees first.
+              reverse: true,
               padding: const EdgeInsets.all(16),
               children: [
+                for (final m in _messages.reversed) _Bubble(m: m, mine: m['senderId'] == _me, onOpenFile: () => _openFile(m)),
                 if (_more) Center(child: TextButton(onPressed: _older, child: Text(s.earlier))),
-                for (final m in _messages) _Bubble(m: m, mine: m['senderId'] == _me),
               ],
             ),
           ),
@@ -798,8 +843,21 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
+/// A photo from a conversation, full screen; pinch to zoom.
+class _PhotoScreen extends StatelessWidget {
+  const _PhotoScreen({required this.bytes});
+  final Uint8List bytes;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(S.of(context).attachment)),
+        body: SafeArea(child: InteractiveViewer(child: Center(child: Image.memory(bytes, fit: BoxFit.contain)))),
+      );
+}
+
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.m, required this.mine});
+  const _Bubble({required this.m, required this.mine, required this.onOpenFile});
+  final VoidCallback onOpenFile;
   final Map<String, dynamic> m;
   final bool mine;
 
@@ -821,7 +879,7 @@ class _Bubble extends StatelessWidget {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (body.isNotEmpty) Text(body, style: const TextStyle(fontSize: 15, height: 1.4)),
-          if (m['hasFile'] == true) Text('📎 ${s.attachment}', style: TextStyle(fontSize: 13, color: c.ink2)),
+          if (m['hasFile'] == true) TextButton.icon(onPressed: onOpenFile, icon: const Icon(Icons.attach_file, size: 18), label: Text(s.openAttachment)),
           const SizedBox(height: 2),
           Text(
             '${timeCairo(m['createdAt'] as String)}${mine && m['readAt'] != null ? ' · ${s.seen}' : ''}',

@@ -8,6 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///   flutter run --dart-define=API_URL=https://api.example.com/api
 const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://localhost:3000/api');
 
+/// The largest photo or PDF the server accepts.
+const maxFileBytes = 5 * 1024 * 1024;
+
 /// The time now. Tests set a fixed time so lessons are reliably past or to come.
 DateTime Function() clock = DateTime.now;
 

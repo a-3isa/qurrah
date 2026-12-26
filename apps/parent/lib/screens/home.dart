@@ -55,6 +55,20 @@ class HomeData extends ChangeNotifier {
   }
   /// Urgent messages from the school that the parent hasn't confirmed yet.
   List<Map<String, dynamic>> emergencies = [];
+  /// The parent's conversations, newest first.
+  List<Map<String, dynamic>> threads = [];
+  int _threadsCall = 0;
+  int get unreadChats => threads.fold(0, (n, t) => n + (t['unread'] as int? ?? 0));
+
+  Future<void> loadThreads() async {
+    final call = ++_threadsCall;
+    final rows = (await api.threads()).cast<Map<String, dynamic>>();
+    // Only the latest request counts: an older one that answers late would bring back read messages.
+    if (call != _threadsCall) return;
+    threads = rows;
+    notifyListeners();
+  }
+
   ChatSocket? _chat;
   /// The live connection for chat, opened the first time it is needed.
   ChatSocket get chat => _chat ??= chatSocketFactory(api);
@@ -240,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // The tabs this school has: Messages and School appear only with their modules.
         final tabs = <_Tab>[
           _Tab('day', s.tabDay, Icons.wb_sunny_outlined, DayTab(api: widget.api, data: _data)),
-          if (_data.has('messaging')) _Tab('messages', s.tabMessages, Icons.forum_outlined, MessagesTab(api: widget.api, data: _data)),
+          if (_data.has('messaging')) _Tab('messages', s.tabMessages, Icons.forum_outlined, MessagesTab(api: widget.api, data: _data), badge: _data.unreadChats),
           if (hasSchoolTab(_data)) _Tab('school', s.tabSchool, Icons.school_outlined, SchoolTab(api: widget.api, data: _data)),
           _Tab('notifs', s.tabNotifs, Icons.notifications_none, NotificationsTab(data: _data, onOpen: _open), badge: _data.unread),
           _Tab('account', s.tabAccount, Icons.person_outline, AccountTab(api: widget.api, me: widget.me, onSignOut: widget.onSignOut)),

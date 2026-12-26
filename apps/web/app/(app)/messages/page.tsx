@@ -25,6 +25,11 @@ export default function MessagesPage() {
   useChatEvent('message', () => void threads.reload());
   useChatEvent('read', () => void threads.reload());
   useEvery(30_000, threads.reload, !connected);
+  // What arrived while the connection was down was never pushed: fetch it once it is back.
+  const { reload } = threads;
+  useEffect(() => {
+    if (connected) void reload();
+  }, [connected, reload]);
 
   return (
     <>
@@ -59,7 +64,7 @@ export default function MessagesPage() {
         </section>
         <section className="panel inbox-thread">
           {openId ? (
-            <ThreadView key={openId} id={openId} connected={connected} onBack={() => setOpenId(null)} onActivity={() => void threads.reload()} />
+            <ThreadView key={openId} id={openId} connected={connected} onBack={() => setOpenId(null)} onActivity={threads.reload} />
           ) : (
             <Empty>{t.inbox.choose}</Empty>
           )}
@@ -104,9 +109,10 @@ function ThreadView({ id, connected, onBack, onActivity }: { id: string; connect
     void markRead();
   }, [id, markRead]);
 
+  // Again when the connection comes back: what was sent meanwhile was never pushed.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, connected]);
   useEvery(30_000, load, !connected);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });

@@ -244,7 +244,10 @@ class S {
   String get noNews => _('Nothing from the school yet.', 'لا توجد رسائل من المدرسة بعد.');
   String get urgent => _('Urgent', 'عاجل');
   String get haveRead => _('I have read this', 'اطلعتُ على الرسالة');
-  String get pdfAttachment => _('This message has a PDF attached. You can ask the school office for a copy.', 'مع هذه الرسالة ملف PDF مرفق. يمكنكم طلب نسخة منه من مكتب المدرسة.');
+  String get savePdf => _('Save the PDF', 'حفظ ملف PDF');
+  String get pdfSaved => _('The PDF was saved.', 'تم حفظ ملف PDF.');
+  String get openAttachment => _('Open attachment', 'فتح المرفق');
+  String get attachmentFailed => _('The attachment couldn’t be opened. Please try again.', 'تعذّر فتح المرفق. يُرجى المحاولة مرة أخرى.');
   String get poll => _('Poll', 'استطلاع');
   String get sendAnswer => _('Send my answer', 'إرسال إجابتي');
   String get thanksAnswer => _('Thank you. Your answer has been received.', 'شكرًا لكم، وصلت إجابتكم.');
@@ -267,6 +270,8 @@ class S {
   String get fileTooBig => _('The file is larger than 5 MB.', 'حجم الملف أكبر من 5 ميجابايت.');
   String get attachment => _('Attachment', 'مرفق');
   String aboutChild(String name) => _('About $name', 'بشأن $name');
+  /// Who a conversation is with: Student Affairs is one name for parents, whoever answers.
+  String contactName(Map<String, dynamic> u) => u['role'] == 'SCHOOL_ADMIN' ? studentAffairs : staffName(u);
   /// A member of staff as they are addressed: "Ms. Hana Nabil" / «مس Hana Nabil».
   String staffName(Map<String, dynamic> u) {
     final name = u['name'] as String? ?? '';
@@ -548,6 +553,7 @@ class S {
   }
 
   static const _knownErrors = <String, String>{
+    'File too large': 'حجم الملف أكبر من 5 ميجابايت.',
     // Signing in, signing up, passwords and the mobile number
     'Wrong email or password.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     'That code is wrong, has expired or was tried too many times. Ask for a new one.': 'الرمز غير صحيح أو انتهت صلاحيته أو تجاوز عدد المحاولات. يُرجى طلب رمز جديد.',
