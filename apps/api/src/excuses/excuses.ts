@@ -108,20 +108,23 @@ export class ExcusesService {
       mime = sniff(file.buffer);
       if (!mime) throw new BadRequestException('Attach a photo (JPG, PNG or WebP) or a PDF.');
     }
-    const clash = await this.prisma.excuse.findFirst({
-      where: { studentId, status: { in: [ExcuseStatus.PENDING, ExcuseStatus.APPROVED] }, fromDate: { lte: dbDate(dto.toDate) }, toDate: { gte: dbDate(dto.fromDate) } },
-      select: { status: true },
-    });
-    if (clash) {
-      throw new BadRequestException(clash.status === ExcuseStatus.PENDING ? 'You already sent an excuse for some of these days. The school hasn’t answered yet.' : 'Some of these days are already excused.');
-    }
-
-    const excuse = await this.prisma.excuse.create({
-      data: {
-        schoolId: student.schoolId, studentId, submittedById: user.id, fromDate: dbDate(dto.fromDate), toDate: dbDate(dto.toDate), reason: dto.reason, note: dto.note?.trim() || null,
-        ...(file ? { fileMime: mime, fileSize: file.size, fileData: new Uint8Array(file.buffer) } : {}),
-      },
-      select: excuseView,
+    const excuse = await this.prisma.$transaction(async (tx) => {
+      // Two sends at the same moment wait for each other here, so the second one sees the first.
+      await tx.$queryRaw`SELECT id FROM "Student" WHERE id = ${studentId} FOR UPDATE`;
+      const clash = await tx.excuse.findFirst({
+        where: { studentId, status: { in: [ExcuseStatus.PENDING, ExcuseStatus.APPROVED] }, fromDate: { lte: dbDate(dto.toDate) }, toDate: { gte: dbDate(dto.fromDate) } },
+        select: { status: true },
+      });
+      if (clash) {
+        throw new BadRequestException(clash.status === ExcuseStatus.PENDING ? 'You already sent an excuse for some of these days. The school hasn’t answered yet.' : 'Some of these days are already excused.');
+      }
+      return tx.excuse.create({
+        data: {
+          schoolId: student.schoolId, studentId, submittedById: user.id, fromDate: dbDate(dto.fromDate), toDate: dbDate(dto.toDate), reason: dto.reason, note: dto.note?.trim() || null,
+          ...(file ? { fileMime: mime, fileSize: file.size, fileData: new Uint8Array(file.buffer) } : {}),
+        },
+        select: excuseView,
+      });
     });
     await this.audit.log({ ...user, schoolId: student.schoolId }, 'excuse.submit', 'student', studentId, { excuseId: excuse.id, from: dto.fromDate, to: dto.toDate, reason: dto.reason });
     await this.parentKnows(student.schoolId, studentId, dto.fromDate, dto.toDate, user.id, now);

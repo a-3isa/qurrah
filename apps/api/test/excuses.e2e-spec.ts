@@ -172,6 +172,19 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
       expect(res.body.message).toContain('already sent');
     });
 
+    it('keeps one excuse when two for the same day are sent at the same moment', async () => {
+      const body = { fromDate: shift(today, 12), toDate: shift(today, 12), reason: 'SICK' };
+      // Holding the child's row keeps every send waiting to save, so they truly meet.
+      const sending = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Student" WHERE id = ${ids.Omar} FOR UPDATE`;
+        const all = [1, 2, 3].map(() => sendPlain(nadia, ids.Omar, body).then((r) => r));
+        await new Promise((r) => setTimeout(r, 1000));
+        return { all };
+      });
+      const sent = await Promise.all(sending.all);
+      expect(sent.map((r) => r.status).sort()).toEqual([201, 400, 400]);
+    });
+
     it('enforces the 7-day window, the 30-day horizon, the order and the reason', async () => {
       const old = (await sendPlain(nadia, ids.Omar, { fromDate: shift(today, -8), toDate: shift(today, -8), reason: 'SICK' }).expect(400)).body.message;
       expect(old).toContain('7 days');

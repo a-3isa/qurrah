@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -64,6 +66,7 @@ MockClient school({bool straps = false, bool consented = true, bool arrived = tr
     log?.add('${req.method} ${req.url.path.replaceFirst('/api', '')} ${req.body}');
     var body = routes[req.url.path.replaceFirst('/api', '')];
     if (body is Object Function(http.Request)) body = body(req);
+    if (body is http.Response) return body;
     return body == null ? http.Response('{"message":"Not found"}', 404) : http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
   });
 }
@@ -74,6 +77,8 @@ class FakeChatSocket implements ChatSocket {
   final _reads = StreamController<Map<String, dynamic>>.broadcast();
   void push(Map<String, dynamic> e) => _messages.add(e);
   void pushRead(Map<String, dynamic> e) => _reads.add(e);
+  final _connection = StreamController<bool>.broadcast();
+  void reconnect() => _connection.add(true);
   @override
   Stream<Map<String, dynamic>> get messages => _messages.stream;
   @override
@@ -81,9 +86,57 @@ class FakeChatSocket implements ChatSocket {
   @override
   bool get connected => true;
   @override
-  Stream<bool> get connection => const Stream.empty();
+  Stream<bool> get connection => _connection.stream;
   @override
   void dispose() {}
+}
+
+/// A file picker that hands over a file of [size] bytes, and remembers what the app saved.
+class FakeFilePicker extends FilePickerPlatform {
+  int size = 0;
+  Uint8List? saved;
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async =>
+      _PickedFile(size);
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    Function(FilePickerStatus)? onFileSaving,
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    saved = bytes;
+    return Uri.parse('file:///$fileName');
+  }
+}
+
+final class _PickedFile extends PlatformFile {
+  _PickedFile(this.size);
+  final int size;
+  @override
+  String get name => 'note.pdf';
+  @override
+  Future<Uint8List> readAsBytes() async => Uint8List(size);
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 /// A push layer the test can watch and trigger.
@@ -231,6 +284,22 @@ void main() {
     expect(find.text('Get well soon.'), findsOneWidget);
     expect(find.text('Please send a note.'), findsOneWidget);
     expect(find.text('New excuse'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a file over 5 MB is refused before it is sent with an excuse', (tester) async {
+    FilePickerPlatform.instance = FakeFilePicker()..size = maxFileBytes + 1;
+    final log = <String>[];
+    await dayWith(tester, {'check': {'askedAt': '2026-10-01T05:00:00.000Z', 'answer': null, 'alerted': false}}, log: log);
+    await tester.tap(find.text('Yes, I know'));
+    await tester.pumpAndSettle();
+    final attach = find.widgetWithText(OutlinedButton, 'Attach a photo or PDF', skipOffstage: false);
+    await tester.ensureVisible(attach);
+    await tester.tap(attach);
+    await tester.pumpAndSettle();
+    expect(find.text('The file is larger than 5 MB.', skipOffstage: false), findsOneWidget);
+    expect(find.text('note.pdf', skipOffstage: false), findsNothing);
+    expect(S.ar.apiError(ApiException(413, 'File too large')), 'حجم الملف أكبر من 5 ميجابايت.');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -524,6 +593,121 @@ void main() {
       socket.pushRead({'threadId': 'th1', 'readerId': 't1', 'at': at});
       await tester.pumpAndSettle();
       expect(find.textContaining('Seen'), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    Map<String, Object?> chatMessage(int n, {String sender = 't1', bool hasFile = false}) =>
+        {'id': 'm$n', 'threadId': 'th1', 'senderId': sender, 'body': 'Line $n', 'hasFile': hasFile, 'createdAt': DateTime.utc(2026, 10, 1, 6, n).toIso8601String(), 'readAt': null};
+
+    /// Student Affairs' conversation about Salma, with these messages (the test may add to the list).
+    Map<String, Object> affairsChat(List<Map<String, Object?>> messages, {Map<String, Object> more = const {}}) {
+      const affairs = {'id': 'a1', 'name': 'Samia Adel', 'honorific': 'MS', 'role': 'SCHOOL_ADMIN'};
+      var unread = 3;
+      return {
+        '/parent/threads': (http.Request _) => [
+              {'id': 'th1', 'student': salma, 'staff': affairs, 'unread': unread, 'last': {'body': 'Hello', 'createdAt': at, 'mine': false}},
+            ],
+        '/threads/th1': {'id': 'th1', 'student': salma, 'staff': affairs, 'canReply': true},
+        '/threads/th1/messages': (http.Request _) => messages.reversed.toList(),
+        '/threads/th1/read': (http.Request _) {
+          unread = 0;
+          return {'read': 3};
+        },
+        '/parent/children/s1/contacts': {'contacts': [affairs], 'chatFrom': '08:00', 'chatTo': '15:00'},
+        ...more,
+      };
+    }
+
+    Future<void> openChat(WidgetTester tester) async {
+      await tester.tap(find.text('Conversations'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Student Affairs'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a long conversation opens at its newest message, and a live reply comes into view', (tester) async {
+      final socket = FakeChatSocket();
+      chatSocketFactory = (_) => socket;
+      await openMessages(tester, school(me_: messagingMe(), more: affairsChat([for (var n = 1; n <= 40; n++) chatMessage(n)])));
+      await openChat(tester);
+      expect(find.text('Line 40').hitTestable(), findsOneWidget);
+      expect(find.text('Line 1').hitTestable(), findsNothing);
+      socket.push({'threadId': 'th1', 'message': chatMessage(41)});
+      await tester.pumpAndSettle();
+      expect(find.text('Line 41').hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the Messages tab counts unread messages on every tab, until the conversation is read', (tester) async {
+      chatSocketFactory = (_) => FakeChatSocket();
+      await start(tester, {'lang': 'en', 'token': 't'}, school(me_: messagingMe(), more: affairsChat([chatMessage(1)])));
+      final badge = find.descendant(of: find.byType(NavigationBar), matching: find.text('3'));
+      expect(badge, findsOneWidget); // still on Today
+      await tester.tap(find.text('Messages'));
+      await tester.pumpAndSettle();
+      await openChat(tester); // the list calls the admin Student Affairs, as the conversation does
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(badge, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a message sent while the connection was down shows once it is back', (tester) async {
+      final socket = FakeChatSocket();
+      chatSocketFactory = (_) => socket;
+      final messages = [chatMessage(1)];
+      await openMessages(tester, school(me_: messagingMe(), more: affairsChat(messages)));
+      await openChat(tester);
+      messages.add(chatMessage(2));
+      await tester.pumpAndSettle();
+      expect(find.text('Line 2'), findsNothing);
+      socket.reconnect();
+      await tester.pumpAndSettle();
+      expect(find.text('Line 2'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('attachments open: a photo on the screen, a PDF saved to the phone', (tester) async {
+      final picker = FakeFilePicker();
+      FilePickerPlatform.instance = picker;
+      final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+      final pdf = utf8.encode('%PDF-1.4 a letter from the school');
+      await openMessages(
+        tester,
+        school(me_: messagingMe(), more: {
+          ...affairsChat([chatMessage(1, hasFile: true), chatMessage(2, hasFile: true), chatMessage(3, hasFile: true)]),
+          '/threads/th1/messages/m1/file': http.Response.bytes(png, 200),
+          '/threads/th1/messages/m2/file': http.Response.bytes(pdf, 200),
+          '/parent/announcements': [
+            {'id': 'n1', 'title': 'Fees', 'body': 'See the letter.', 'priority': 'NORMAL', 'sentAt': at, 'readAt': at, 'hasFile': true},
+          ],
+          '/parent/announcements/n1/file': http.Response.bytes(pdf, 200),
+        }),
+      );
+      await tester.tap(find.text('Fees'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save the PDF'));
+      await tester.pumpAndSettle();
+      expect(picker.saved, pdf);
+      picker.saved = null;
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+
+      await openChat(tester);
+      final open = find.text('Open attachment');
+      await tester.tap(open.at(2)); // the oldest, the photo: the list runs from the bottom up
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(open.at(1));
+      await tester.pumpAndSettle();
+      expect(picker.saved, pdf);
+      ScaffoldMessenger.of(tester.element(open.first)).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(open.at(0)); // the server has no such file
+      await tester.pumpAndSettle();
+      expect(find.textContaining('couldn’t be opened'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
