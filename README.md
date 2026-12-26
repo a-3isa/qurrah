@@ -102,8 +102,8 @@ CREATE DATABASE school_test OWNER school;
 | `TRUST_PROXY` | Behind a proxy | How many proxies stand in front of the API (`1` behind one nginx or load balancer). Without it every sign-in seems to come from the proxy, so a few wrong passwords from anyone lock an account. Never set it when nothing stands in front, or callers can fake their address | `1` |
 | `DISABLE_JOBS` | No | `1` stops the once-a-minute job on this server | `1` |
 | `CHAT_ADAPTER` | No | `postgres` when more than one API server runs, so live chat reaches every server | `postgres` |
-| `SMTP_URL`, `EMAIL_FROM` | No | Email for sign-up and password codes; empty prints them in the log | `smtps://user:pass@smtp.example.com` |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_OTP_TEMPLATE` | No | WhatsApp Cloud API for mobile codes; empty prints them in the log | `verify_code` |
+| `SMTP_URL`, `EMAIL_FROM` | Production (`SMTP_URL`) | Email for sign-up and password codes; empty in development prints them in the log | `smtps://user:pass@smtp.example.com` |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_OTP_TEMPLATE` | Production (the first two) | WhatsApp Cloud API for mobile codes; empty in development prints them in the log | `verify_code` |
 | `FIREBASE_SERVICE_ACCOUNT` | No | Path to, or JSON of, a Firebase service account for push | `./firebase-sa.json` |
 | `MQTT_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` | No | Broker the readers publish to; without it readers use HTTP only | `mqtts://broker.example.com:8883` |
 | `MQTT_HOOK_SECRET` | Production, with MQTT | Shared secret the broker sends to the API's auth hooks | a random string |
