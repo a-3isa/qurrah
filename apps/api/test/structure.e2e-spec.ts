@@ -130,4 +130,31 @@ describe('Egyptian school structure (e2e)', () => {
     const cls = (await admin.post('/api/classes', { name: 'KG1/1', gradeId: grade }).expect(201)).body;
     await admin.post('/api/students', { ...(await kid(admin)), code: 'K1', firstName: 'Nour', lastName: 'Ali', classId: cls.id, parent: { relation: 'MOTHER', name: 'Mona', email: 'mona@eg.eg' } }).expect(201);
   });
+
+  it('refuses to delete a class, a period or a school year that has records, and deletes empty ones', async () => {
+    const schoolId = (await prisma.school.findFirstOrThrow({ where: { name: 'Egypt School' } })).id;
+    const date = new Date('2090-10-01T00:00:00Z');
+    const gradeId = (await admin.get('/api/grades').expect(200)).body[0].id;
+    const cls = async (name: string) => (await admin.post('/api/classes', { name, gradeId }).expect(201)).body.id as string;
+    const year = async (from: number) => (await admin.post('/api/school/years', { name: `${from}/${from + 1}`, startsOn: `${from}-09-10`, endsOn: `${from + 1}-06-20` }).expect(201)).body.id as string;
+    const period = async (number: number, startTime: string, endTime: string) => (await admin.post('/api/periods', { number, startTime, endTime }).expect(201)).body.id as string;
+    const [attended, marked, carded, emptyClass] = [await cls('D-1'), await cls('D-2'), await cls('D-3'), await cls('D-4')];
+    const [markedYear, cardedYear, emptyYear] = [await year(2090), await year(2092), await year(2094)];
+    const [usedPeriod, emptyPeriod] = [await period(11, '20:00', '20:20'), await period(12, '20:20', '20:40')];
+    const studentId = (await admin.post('/api/students', { ...(await kid(admin)), code: 'D1', firstName: 'Adam', lastName: 'Ali', classId: attended, parent: { relation: 'MOTHER', name: 'Hala', email: 'hala@eg.eg' } }).expect(201)).body.id;
+    const subjectId = (await admin.post('/api/subjects', { name: 'Deleting' }).expect(201)).body.id;
+    await prisma.attendanceRecord.create({ data: { schoolId, studentId, classId: attended, periodId: usedPeriod, date, status: 'PRESENT', source: 'MANUAL' } });
+    await prisma.assessment.create({ data: { schoolId, yearId: markedYear, term: 1, classId: marked, subjectId, kind: 'QUIZ', title: 'Quiz', date, maxScore: 10 } });
+    await prisma.reportCard.create({ data: { schoolId, studentId, yearId: cardedYear, term: 1, classId: carded } });
+
+    const refused = async (url: string, message: string) => expect((await admin.delete(url).expect(400)).body.message).toBe(message);
+    for (const id of [attended, marked, carded]) await refused(`/api/classes/${id}`, 'This class has attendance or marks, so it can’t be deleted.');
+    await refused(`/api/periods/${usedPeriod}`, 'This period has attendance, so it can’t be deleted.');
+    for (const id of [markedYear, cardedYear]) await refused(`/api/school/years/${id}`, 'This school year has marks or report cards, so it can’t be deleted.');
+    expect(await prisma.attendanceRecord.count({ where: { studentId } })).toBe(1);
+
+    await admin.delete(`/api/classes/${emptyClass}`).expect(200);
+    await admin.delete(`/api/periods/${emptyPeriod}`).expect(200);
+    await admin.delete(`/api/school/years/${emptyYear}`).expect(200);
+  });
 });

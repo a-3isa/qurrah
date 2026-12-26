@@ -313,6 +313,12 @@ export class SchoolController {
   @Roles(Role.SCHOOL_ADMIN)
   @Delete('years/:id')
   async removeYear(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string) {
+    // Deleting a year deletes its marks and report cards with it, so one that has any stays.
+    const [assessments, cards] = await Promise.all([
+      this.prisma.assessment.count({ where: { yearId: id, schoolId } }),
+      this.prisma.reportCard.count({ where: { yearId: id, schoolId } }),
+    ]);
+    if (assessments || cards) throw new BadRequestException('This school year has marks or report cards, so it can’t be deleted.');
     const { count } = await this.prisma.academicYear.deleteMany({ where: { id, schoolId } });
     if (!count) throw new NotFoundException('School year not found.');
     await this.audit.log(user, 'year.delete', 'school', schoolId, { id });
@@ -474,6 +480,13 @@ export class ClassesController {
   @Roles(Role.SCHOOL_ADMIN)
   @Delete(':id')
   async remove(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string) {
+    // Deleting a class deletes its registers, marks and report cards with it, so one that has any stays.
+    const [records, assessments, cards] = await Promise.all([
+      this.prisma.attendanceRecord.count({ where: { classId: id, schoolId } }),
+      this.prisma.assessment.count({ where: { classId: id, schoolId } }),
+      this.prisma.reportCard.count({ where: { classId: id, schoolId } }),
+    ]);
+    if (records || assessments || cards) throw new BadRequestException('This class has attendance or marks, so it can’t be deleted.');
     const { count } = await this.prisma.class.deleteMany({ where: { id, schoolId } }).catch((e) => mapPrismaError(e));
     if (!count) throw new NotFoundException('Class not found.');
     await this.audit.log(user, 'class.delete', 'class', id);
@@ -627,6 +640,8 @@ export class PeriodsController {
   @Roles(Role.SCHOOL_ADMIN)
   @Delete(':id')
   async remove(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string) {
+    // Deleting a period deletes every register taken in it, so one that has any stays.
+    if (await this.prisma.attendanceRecord.count({ where: { periodId: id, schoolId } })) throw new BadRequestException('This period has attendance, so it can’t be deleted.');
     const { count } = await this.prisma.period.deleteMany({ where: { id, schoolId } });
     if (!count) throw new NotFoundException('Period not found.');
     await this.audit.log(user, 'period.delete', 'period', id);
