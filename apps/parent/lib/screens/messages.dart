@@ -496,7 +496,7 @@ class _ThreadTile extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (last != null) Text(timeCairo(last['createdAt'] as String), style: TextStyle(fontSize: 12, color: c.ink2)),
+            if (last != null) Text(s.sentAt(last['createdAt'] as String), style: TextStyle(fontSize: 12, color: c.ink2)),
             if (unread > 0) ...[
               const SizedBox(height: 6),
               Container(
@@ -882,7 +882,7 @@ class _Bubble extends StatelessWidget {
           if (m['hasFile'] == true) TextButton.icon(onPressed: onOpenFile, icon: const Icon(Icons.attach_file, size: 18), label: Text(s.openAttachment)),
           const SizedBox(height: 2),
           Text(
-            '${timeCairo(m['createdAt'] as String)}${mine && m['readAt'] != null ? ' · ${s.seen}' : ''}',
+            '${s.sentAt(m['createdAt'] as String)}${mine && m['readAt'] != null ? ' · ${s.seen}' : ''}',
             style: TextStyle(fontSize: 11, color: c.ink3),
           ),
         ]),

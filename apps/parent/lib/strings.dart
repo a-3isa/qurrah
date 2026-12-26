@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'api.dart';
 import 'settings.dart';
 
 /// Every word the app shows, in English and Arabic: warm, courteous and reassuring,
@@ -47,6 +48,12 @@ class S {
     const enDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const arDays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
     return '${(isAr ? arDays : enDays)[d.weekday - 1]} ${dayMonth(date)}';
+  }
+
+  /// When a message was sent: the time today, otherwise the day and the time.
+  String sentAt(String iso) {
+    final day = dateCairo(iso), time = _ltr(timeCairo(iso));
+    return day == todayCairo() ? time : '${dayMonth(day)}${isAr ? '،' : ','} $time';
   }
 
   /// "1 October" / "1 أكتوبر".

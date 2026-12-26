@@ -352,6 +352,15 @@ void main() {
     expect(S.ar.dayLine('2026-10-01'), 'الخميس 1 أكتوبر');
   });
 
+  test('a message from another day says which day', () {
+    clock = () => DateTime.utc(2026, 10, 4, 7);
+    addTearDown(() => clock = DateTime.now);
+    String plain(String s) => s.replaceAll(RegExp('[\u2066\u2069]'), '');
+    expect(plain(S.en.sentAt('2026-10-04T06:05:00.000Z')), '09:05');
+    expect(plain(S.en.sentAt('2026-10-03T06:05:00.000Z')), '3 October, 09:05');
+    expect(plain(S.ar.sentAt('2026-10-03T06:05:00.000Z')), '3 أكتوبر، 09:05');
+  });
+
   test('Cairo date and summer time', () {
     // 30 Sep 2026 22:30 UTC is already 1 Oct in Cairo (UTC+3 in summer).
     expect(todayCairo(DateTime.utc(2026, 9, 30, 22, 30)), '2026-10-01');
