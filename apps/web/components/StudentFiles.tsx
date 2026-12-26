@@ -82,6 +82,7 @@ export function PaperPicker({ files, onChange, studentId, saved = [], onSavedCha
 
   async function add(kind: string, list: FileList | null) {
     setError(null);
+    let next = files;
     for (const chosen of Array.from(list ?? [])) {
       const f = ACCEPT.split(',').includes(chosen.type) ? await shrink(chosen) : chosen;
       const problem = fileProblem(f, kind, t);
@@ -93,7 +94,10 @@ export function PaperPicker({ files, onChange, studentId, saved = [], onSavedCha
       try {
         const up = await upload<PaperFile>(studentId ? `/students/${studentId}/files` : '/students/files', f, { kind });
         if (studentId) onSavedChange?.();
-        else onChange([...files, { ...up, name: f.name, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined }]);
+        else {
+          next = [...next, { ...up, name: f.name, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined }];
+          onChange(next);
+        }
       } catch (e) {
         setError(`${f.name}: ${(e as Error).message}`);
       } finally {
