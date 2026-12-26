@@ -115,6 +115,29 @@ describe('Excel import (e2e)', () => {
     expect(await prisma.student.findFirstOrThrow({ where: { code: '1005', school: { name: 'Import School' } } })).toEqual(expect.objectContaining({ firstName: 'Malak', lastName: 'Hassan' }));
   });
 
+  it('finds parents’ clashing mobiles and emails in the preview, before anything is written', async () => {
+    const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile'];
+    const file = await sheet([
+      ['1010', 'Adam', 'Ali', '4-A', 'Hala', 'hala@example.com', '+201001234567'], // Nadia's, from the first import
+      ['1011', 'Sara', 'Ali', '4-A', 'Rasha', 'rasha@example.com', '+20 144 100 0001'],
+      ['1012', 'Omar', 'Zaki', '4-A', 'Heba', 'heba.z@example.com', '+201441000001'], // Rasha's, one row up
+      ['1013', 'Lina', 'Adel', '4-A', 'Mai', 'family@example.com', undefined, 'Adel', 'Family@example.com'],
+      ['1014', 'Ziad', 'Ali', '4-A', 'Rasha', 'Rasha@example.com', '+201441000001'], // the same mother twice is fine
+      ['1001', 'Layla', 'Hussein', '4-A', 'Nadia', 'nadia@example.com', '+201001234567'], // already in: fine
+    ], header);
+    const problems = [
+      '2: Mother mobile “+201001234567” belongs to another parent or account.',
+      '4: Mother mobile “+201441000001” belongs to another parent or account.',
+      '5: Father email “Family@example.com” is already used by another parent of this student.',
+    ];
+    for (const preview of [true, false]) {
+      const res = await upload(file, preview);
+      expect(res.body.errors.map((e: any) => `${e.row}: ${e.message}`)).toEqual(problems);
+      expect(res.body.imported).toBe(false);
+    }
+    expect(await prisma.student.count({ where: { code: { in: ['1010', '1011', '1012', '1013', '1014'] }, school: { name: 'Import School' } } })).toBe(0);
+  });
+
   it('rejects files that aren’t spreadsheets or lack the columns', async () => {
     await upload(Buffer.from('hello'), true, 400);
     await upload(await sheet([['x']], ['Name']), true, 400);
