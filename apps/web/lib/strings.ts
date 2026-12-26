@@ -8,7 +8,7 @@ export const en = {
     justNow: 'Updated just now', secondsAgo: (s: number) => `Updated ${s} s ago`,
     on: 'On', off: 'Off', add: 'Add', remove: 'Remove', cancel: 'Cancel', close: 'Close', back: 'Back', open: 'Open', choose: 'Choose',
     name: 'Name', class: 'Class', email: 'Email', date: 'Date', allClasses: 'All classes', searchName: 'Search by name', timeHint: 'Use 24-hour time, like 14:30',
-    leaveUnsaved: 'You have unsaved changes. Leave without saving?',
+    leaveUnsaved: 'You have unsaved changes. Leave without saving?', removeConfirm: 'Remove this?',
   },
   status: { PRESENT: 'Present', LATE: 'Late', ABSENT: 'Absent', EXCUSED: 'Excused', ON_TRIP: 'On a trip' },
   roles: { OWNER: 'Platform owner', SCHOOL_ADMIN: 'Student Affairs', TEACHER: 'Teacher', TRANSPORT: 'Transport', NURSE: 'Nurse', CANTEEN: 'Canteen', ACCOUNTANT: 'Accountant', SOCIAL_WORKER: 'Social worker', PARENT: 'Parent' },
@@ -541,6 +541,7 @@ export const en = {
   owner: {
     sub: (n: number) => (n === 1 ? '1 school on the platform' : `${n} schools on the platform`), create: 'Create a school', createBtn: 'Create school',
     created: (name: string) => `${name} created. Its admin can sign in now.`,
+    planConfirm: 'Change the plan? This switches the school’s features on or off at once.',
     schoolName: 'School name', nameAr: 'Name in Arabic (optional)', plan: 'Plan', adminName: 'First admin’s name', adminEmail: 'First admin’s email',
     school: 'School', modules: 'Modules', manage: 'Manage', noSchools: 'No schools yet.',
     plans: { ESSENTIALS: 'Essentials', SMART: 'Smart', COMPLETE: 'Complete' } as Record<string, string>,
@@ -584,7 +585,7 @@ export const ar: Dict = {
     justNow: 'تم التحديث الآن', secondsAgo: (s) => `آخر تحديث منذ ${s} ث`,
     on: 'مفعّل', off: 'متوقف', add: 'إضافة', remove: 'إزالة', cancel: 'إلغاء', close: 'إغلاق', back: 'رجوع', open: 'فتح', choose: 'اختر',
     name: 'الاسم', class: 'الفصل', email: 'البريد الإلكتروني', date: 'التاريخ', allClasses: 'كل الفصول', searchName: 'البحث بالاسم', timeHint: 'اكتبوا الوقت بنظام 24 ساعة، مثل 14:30',
-    leaveUnsaved: 'لديكم تغييرات لم تُحفظ. هل تودّون المغادرة دون حفظ؟',
+    leaveUnsaved: 'لديكم تغييرات لم تُحفظ. هل تودّون المغادرة دون حفظ؟', removeConfirm: 'هل تودّون الإزالة؟',
   },
   status: { PRESENT: 'حاضر', LATE: 'متأخر', ABSENT: 'غائب', EXCUSED: 'بعذر', ON_TRIP: 'في رحلة' },
   roles: { OWNER: 'مالك المنصة', SCHOOL_ADMIN: 'شؤون الطلبة', TEACHER: 'معلم', TRANSPORT: 'النقل المدرسي', NURSE: 'العيادة المدرسية', CANTEEN: 'المقصف', ACCOUNTANT: 'الشؤون المالية', SOCIAL_WORKER: 'أخصائي اجتماعي', PARENT: 'ولي أمر' },
@@ -1117,6 +1118,7 @@ export const ar: Dict = {
   owner: {
     sub: (n) => `${arN(n, 'مدرسة واحدة', 'مدرستان', 'مدارس', 'مدرسة')} على المنصة`, create: 'إنشاء مدرسة', createBtn: 'إنشاء المدرسة',
     created: (name) => `تم إنشاء ${name}. يمكن لمسؤولها الدخول الآن.`,
+    planConfirm: 'هل تودّون تغيير الباقة؟ سيؤدي ذلك إلى تفعيل خدمات المدرسة أو إيقافها فورًا.',
     schoolName: 'اسم المدرسة', nameAr: 'الاسم بالعربية (اختياري)', plan: 'الباقة', adminName: 'اسم أول مسؤول', adminEmail: 'بريد أول مسؤول',
     school: 'المدرسة', modules: 'الوحدات', manage: 'إدارة', noSchools: 'لا توجد مدارس بعد.',
     plans: { ESSENTIALS: 'Essentials', SMART: 'Smart', COMPLETE: 'Complete' },

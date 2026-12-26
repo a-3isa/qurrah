@@ -46,6 +46,7 @@ export default function OwnerPage() {
   };
 
   const setPlan = async (plan: string) => {
+    if (!window.confirm(t.owner.planConfirm)) return;
     if (await act.run(async () => modules.setData(await put(`/owner/schools/${selected}/plan`, { plan })))) {
       toast(t.owner.planChanged(planName(plan)));
       await schools.reload();
