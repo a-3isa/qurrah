@@ -285,7 +285,7 @@ export const en = {
   take: { subToday: 'All lessons today', subDay: 'All lessons on this day', none: 'No lessons on this day.', onlyOpen: 'Only lessons still to mark', noneOpen: 'Every lesson here is marked.' },
   exc: {
     sub: 'Items for Student Affairs to follow up',
-    openN: (n: number) => `Open · ${n}`, resolvedN: (n: number) => `Handled · ${n}`,
+    openN: (n: number) => `Open · ${n}`, resolvedN: (n: number) => `Handled · ${n}`, earlierN: (n: number) => `${n} still open from earlier days`,
     type: { NOT_IN_CLASS: 'Missed a lesson', LEFT_LESSON: 'Left lesson early', LEFT_EARLY: 'Early dismissal', STRAP_NOT_SEEN: 'Band not detected', LOW_BATTERY: 'Band battery low', GATEWAY_OFFLINE: 'Reader offline', ABSENT_UNKNOWN: 'Urgent: whereabouts unknown', REGISTER_NOT_TAKEN: 'Register not taken' },
     openStudent: 'Student file', resolve: 'Follow up', note: 'Note', notePh: 'e.g. Spoke with the mother; he is at the clinic', markResolved: 'Mark as handled', resolvedToast: 'Marked as handled',
     resolvedAt: (when: string, note: string | null) => `Handled ${when}${note ? ` · ${note}` : ''}`,
@@ -864,7 +864,7 @@ export const ar: Dict = {
   take: { subToday: 'كل حصص اليوم', subDay: 'كل حصص هذا اليوم', none: 'لا توجد حصص في هذا اليوم.', onlyOpen: 'الحصص التي لم يكتمل رصدها فقط', noneOpen: 'اكتمل رصد كل الحصص هنا.' },
   exc: {
     sub: 'أمور تتابعها شؤون الطلبة',
-    openN: (n) => `مفتوحة · ${n}`, resolvedN: (n) => `تمت · ${n}`,
+    openN: (n) => `مفتوحة · ${n}`, resolvedN: (n) => `تمت · ${n}`, earlierN: (n) => `${arN(n, 'متابعة واحدة', 'متابعتان', 'متابعات', 'متابعة')} لا تزال مفتوحة من أيام سابقة`,
     type: { NOT_IN_CLASS: 'غياب عن حصة', LEFT_LESSON: 'مغادرة الحصة مبكرًا', LEFT_EARLY: 'انصراف مبكر', STRAP_NOT_SEEN: 'لم يُرصد السوار', LOW_BATTERY: 'بطارية السوار منخفضة', GATEWAY_OFFLINE: 'جهاز القراءة متوقف', ABSENT_UNKNOWN: 'عاجل: مكان الطالب غير معروف', REGISTER_NOT_TAKEN: 'لم يُرصد الحضور' },
     openStudent: 'ملف الطالب', resolve: 'متابعة', note: 'ملاحظة', notePh: 'مثال: تم التواصل مع الأم، والطالب في العيادة', markResolved: 'تمت المتابعة', resolvedToast: 'تمت المتابعة',
     resolvedAt: (when, note) => `انتهت المتابعة ${when}${note ? ` · ${note}` : ''}`,
