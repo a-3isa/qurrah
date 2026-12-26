@@ -1,8 +1,9 @@
 'use client';
+import { useState } from 'react';
 import { closedText } from '@/lib/day';
 import { useApi, useEvery } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
-import { ErrorNote } from '@/components/ui';
+import { ErrorNote, Note } from '@/components/ui';
 import { AttendanceList } from '@/components/AttendanceList';
 
 /** Where a teacher lands, and their only screen: the class in front of them right now. */
@@ -10,17 +11,27 @@ export default function MyClassNowPage() {
   const { t, x } = useI18n();
   const current = useApi<{ date: string; now: any; next: any }>('/attendance/now');
   const status = useApi<any>(current.data ? `/school/day?date=${current.data.date}` : null);
+  /** The lesson being marked, kept on screen while it has taps that aren't saved. */
+  const [held, setHeld] = useState<{ now: any; date: string } | null>(null);
   const closed = closedText(t, status.data, true);
 
   // Move on to the next lesson by itself when the bell goes.
   useEvery(60_000, current.reload);
 
-  if (current.error) return <ErrorNote error={current.error} />;
+  if (current.error && !current.data) return <ErrorNote error={current.error} />;
   if (!current.data) return null;
   const { now, next, date } = current.data;
 
-  if (now) {
-    return <AttendanceList key={`${now.classId}:${now.periodId}`} classId={now.classId} periodId={now.periodId} date={date} />;
+  const lesson = held ?? (now && { now, date });
+  if (lesson) {
+    const { classId, periodId } = lesson.now;
+    const ended = now?.classId !== classId || now?.periodId !== periodId;
+    return (
+      <>
+        {ended && <Note tone="warn">{t.att.lessonEnded}</Note>}
+        <AttendanceList key={`${classId}:${periodId}`} classId={classId} periodId={periodId} date={lesson.date} onUnsaved={(on) => setHeld(on ? lesson : null)} />
+      </>
+    );
   }
 
   return (

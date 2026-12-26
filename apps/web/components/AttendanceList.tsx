@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { minutes, nowCairo, put, timeCairo, todayCairo } from '@/lib/api';
 import { useAction, useApi, useEvery } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
@@ -21,7 +21,7 @@ const REFRESH_MS = 15_000;
  *   forgotten strap) and save.
  * - Without straps: everyone starts as present; tap the absent ones and save.
  */
-export function AttendanceList({ classId, periodId, date, crumb }: { classId: string; periodId: string; date: string; crumb?: boolean }) {
+export function AttendanceList({ classId, periodId, date, crumb, onUnsaved }: { classId: string; periodId: string; date: string; crumb?: boolean; onUnsaved?: (unsaved: boolean) => void }) {
   const { t, x, staff } = useI18n();
   const roster = useApi(`/attendance/classes/${classId}/periods/${periodId}?date=${date}`);
   const isToday = date === todayCairo();
@@ -31,6 +31,9 @@ export function AttendanceList({ classId, periodId, date, crumb }: { classId: st
   const canNote = has(me, 'behavior') && ['SCHOOL_ADMIN', 'TEACHER', 'SOCIAL_WORKER'].includes(me.role);
   const [noting, setNoting] = useState<{ id: string; name: string } | null>(null);
   const [chosen, setChosen] = useState<Record<string, Status>>({});
+  const unsaved = Object.keys(chosen).length > 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onUnsaved?.(unsaved), [unsaved]);
   /** The row order shown last; kept once the teacher has tapped anyone, so nothing jumps under their finger. */
   const order = useRef<string[]>([]);
   const touchedOnce = useRef(false);
@@ -84,7 +87,7 @@ export function AttendanceList({ classId, periodId, date, crumb }: { classId: st
   // Children the strap doesn't hear come first, so the teacher sees them at once,
   // until the teacher touches a row; from then on the order stays put.
   const sorted: any[] = live ? [...r.students].sort((a: any, b: any) => Number(start(a) !== 'ABSENT') - Number(start(b) !== 'ABSENT')) : r.students;
-  const touched = touchedOnce.current || Object.keys(chosen).length > 0;
+  const touched = touchedOnce.current || unsaved;
   const kept = order.current;
   const students: any[] = touched && kept.length
     ? [...r.students].sort((a: any, b: any) => (kept.indexOf(a.id) + 1 || Infinity) - (kept.indexOf(b.id) + 1 || Infinity))

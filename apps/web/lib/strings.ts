@@ -197,6 +197,7 @@ export const en = {
   },
   att: {
     period: (n: number) => `Period ${n}`,
+    lessonEnded: 'This lesson has ended. Please save the register to move on.',
     saveN: (n: number) => `Save register (${n})`, saved: 'Saved', savedToast: (n: number) => (n === 1 ? 'Saved 1 change' : `Saved ${n} changes`),
     countPresent: (n: number) => `${n} present`, countLate: (n: number) => `${n} late`, countAbsent: (n: number) => `${n} absent`, countExcused: (n: number) => `${n} excused`,
     subStraps: 'Live from the smart bands, refreshed every 15 seconds. If a student forgot their band, tap Present.',
@@ -772,6 +773,7 @@ export const ar: Dict = {
   },
   att: {
     period: (n) => `الحصة ${n}`,
+    lessonEnded: 'انتهت هذه الحصة. يُرجى حفظ كشف الحضور للانتقال إلى الحصة التالية.',
     saveN: (n) => `حفظ الكشف (${n})`, saved: 'محفوظ', savedToast: (n) => (n === 1 ? 'تم حفظ تغيير واحد' : `تم حفظ ${n} تغييرات`),
     countPresent: (n) => `${n} حاضر`, countLate: (n) => `${n} متأخر`, countAbsent: (n) => `${n} غائب`, countExcused: (n) => `${n} بعذر`,
     subStraps: 'مباشرة من الأساور الذكية، ويُحدَّث كل 15 ثانية. إن نسي الطالب سواره فاضغطوا «حاضر».',
