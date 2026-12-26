@@ -353,6 +353,9 @@ export class AuthService {
 
   async requestPhoneChange(auth: AuthUser, phone: string) {
     await this.phoneFree(phone, auth.id);
+    // Counted per parent as well as per number: each WhatsApp message costs money, and there is no end of numbers to try.
+    await this.limit(`change:${auth.id}`, CodePurpose.PHONE);
+    await this.nothingSent(`change:${auth.id}`, CodePurpose.PHONE);
     await this.sendPhoneCode(phone);
     return { sentTo: phone, expiresInSeconds: CODE_TTL_MS / 1000 };
   }
