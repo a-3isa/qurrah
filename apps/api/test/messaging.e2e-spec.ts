@@ -198,6 +198,15 @@ describe('Messaging (e2e)', () => {
       // A routine announcement doesn't need confirming.
       await p1.post(`/api/parent/announcements/${id.announcement}/acknowledge`).expect(400);
     });
+
+    it('is not sent twice when the same message is pressed again, but a changed one is', async () => {
+      const again = await admin.post('/api/announcements/emergency', { title: ' Early closing ', body: 'The school closes at 11:00 today.' }).expect(409);
+      expect(again.body.message).toBe('This emergency message was already sent to every parent a moment ago. To send another, please change the wording.');
+      expect(await notes(id.p1, 'announcement.emergency')).toHaveLength(1);
+      const changed = (await admin.post('/api/announcements/emergency', { title: 'Early closing', body: 'The school now closes at 10:30 today.' }).expect(201)).body;
+      expect(await notes(id.p1, 'announcement.emergency')).toHaveLength(2);
+      await p1.post(`/api/parent/announcements/${changed.id}/acknowledge`).expect(201);
+    });
   });
 
   describe('polls', () => {

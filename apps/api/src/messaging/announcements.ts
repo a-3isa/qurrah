@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Injectable, NotFoundException, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Injectable, NotFoundException, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AnnouncementPriority, Prisma, Role } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -166,8 +166,17 @@ export class AnnouncementsService {
 
   /** Student Affairs only: written and sent in one go, to every parent. */
   async emergency(user: AuthUser, schoolId: string, dto: EmergencyDto, now = new Date()) {
+    const title = dto.title.trim();
+    const body = dto.body.trim();
+    // Pressed again after a lost reply: every parent already has it.
+    // shortcut: two sends in the same instant both pass; the button is disabled while sending. Use a lock if that ever happens.
+    const repeat = await this.prisma.announcement.findFirst({
+      where: { schoolId, priority: AnnouncementPriority.EMERGENCY, title, body, sentAt: { gte: new Date(now.getTime() - 5 * 60_000) } },
+      select: { id: true },
+    });
+    if (repeat) throw new ConflictException('This emergency message was already sent to every parent a moment ago. To send another, please change the wording.');
     const a = await this.prisma.announcement.create({
-      data: { schoolId, title: dto.title.trim(), body: dto.body.trim(), audience: asJson({ kind: 'SCHOOL', ids: [] }), priority: AnnouncementPriority.EMERGENCY, authorId: user.id },
+      data: { schoolId, title, body, audience: asJson({ kind: 'SCHOOL', ids: [] }), priority: AnnouncementPriority.EMERGENCY, authorId: user.id },
       select: view,
     });
     try {
