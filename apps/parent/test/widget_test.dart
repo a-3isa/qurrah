@@ -1828,4 +1828,34 @@ void main() {
     expect(S.ar.notificationBody('meeting.cancelled', 'You can choose another time in the app.'), 'يمكنكم اختيار موعد آخر من التطبيق.');
     expect(S.ar.notificationBody('announcement.new', 'Dear parents'), S.ar.written('Dear parents'));
   });
+
+  group('a weak connection', () {
+    Future<Api> api(MockClient client) async {
+      SharedPreferences.setMockInitialValues({'token': 't'});
+      return Api(await SharedPreferences.getInstance(), client);
+    }
+
+    test('an error page that isn’t JSON is a server error, not a broken answer', () async {
+      final a = await api(MockClient((_) async => http.Response('<html>502 Bad Gateway</html>', 502)));
+      await expectLater(a.get('/parent/children'), throwsA(isA<ApiException>().having((e) => e.status, 'status', 502)));
+    });
+
+    testWidgets('a request that is never answered gives up after 20 seconds, a file after two minutes', (tester) async {
+      final a = await api(MockClient((_) => Completer<http.Response>().future));
+      Object? asked, sent;
+      a.get('/parent/children').then((_) {}, onError: (Object e) {
+        asked = e;
+      });
+      a.upload('/parent/children/s1/excuses', {}).then((_) {}, onError: (Object e) {
+        sent = e;
+      });
+      await tester.pump(const Duration(seconds: 19));
+      expect(asked, isNull);
+      await tester.pump(const Duration(seconds: 2));
+      expect(asked, isA<TimeoutException>());
+      expect(sent, isNull);
+      await tester.pump(const Duration(seconds: 100));
+      expect(sent, isA<TimeoutException>());
+    });
+  });
 }
