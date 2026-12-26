@@ -1857,5 +1857,31 @@ void main() {
       await tester.pump(const Duration(seconds: 100));
       expect(sent, isA<TimeoutException>());
     });
+
+    for (final (name, broken) in [('no connection', null), ('a server error', http.Response('{"message":"x"}', 500))]) {
+      testWidgets('opening the app with $name offers another try, and keeps the parent signed in', (tester) async {
+        final inner = school();
+        var down = true;
+        final client = MockClient((req) async {
+          if (down && req.url.path.endsWith('/auth/me')) return broken ?? (throw http.ClientException('no route'));
+          return http.Response.fromStream(await inner.send(http.Request(req.method, req.url)..headers.addAll(req.headers)..bodyBytes = req.bodyBytes));
+        });
+        await start(tester, {'lang': 'en', 'token': 't'}, client);
+        expect(find.text('Sign in'), findsNothing);
+        expect(find.textContaining('We couldn’t reach the school’s service.'), findsOneWidget);
+        down = false;
+        await tester.tap(find.text('Try again'));
+        await tester.pumpAndSettle();
+        expect(find.text('Try again'), findsNothing);
+        expect(find.textContaining('Salma'), findsWidgets);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    testWidgets('a sign-in the server refuses still goes to the sign-in screen', (tester) async {
+      await start(tester, {'lang': 'en', 'token': 't'}, MockClient((_) async => http.Response('{"message":"Sign in first."}', 401)));
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Sign in'), findsWidgets);
+    });
   });
 }

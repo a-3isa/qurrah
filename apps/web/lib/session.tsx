@@ -2,6 +2,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { api, getToken, post, setToken } from './api';
+import { ErrorNote } from '@/components/ui';
 import { useI18n } from './i18n';
 
 export interface Me {
@@ -40,6 +41,7 @@ export function useSession() {
 /** Loads the signed-in user, or sends the visitor to the login page. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useI18n();
@@ -55,14 +57,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMe(m);
   };
 
-  useEffect(() => {
+  const load = () => {
     if (!getToken()) {
       router.replace('/login');
       return;
     }
-    refresh().catch(() => router.replace('/login'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    setFailed(false);
+    // A refused login (401) has already cleared the token and gone to the login page; anything else is an outage.
+    refresh().catch(() => (getToken() ? setFailed(true) : router.replace('/login')));
+  };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, []);
 
   useEffect(() => {
     if (!me) return;
@@ -88,6 +94,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  if (!me && failed) {
+    return (
+      <div className="loading stack">
+        <ErrorNote error={t.common.cantReach} />
+        <button type="button" className="btn primary" onClick={load}>{t.common.tryAgain}</button>
+      </div>
+    );
+  }
   if (!me) return <div className="loading">{t.common.loading}</div>;
   return <SessionContext.Provider value={{ me, refresh, logout, logoutEverywhere }}>{children}</SessionContext.Provider>;
 }

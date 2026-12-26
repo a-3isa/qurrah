@@ -262,6 +262,8 @@ class S {
   String get classTeacher => _('Class teacher', 'رائد الفصل');
   String get studentAffairs => _('Student Affairs', 'شؤون الطلبة');
   String get noContacts => _('There is nobody to write to yet. Please contact the school.', 'لا يوجد من يمكن مراسلته بعد. يُرجى التواصل مع المدرسة.');
+  String get cantReach => _('We couldn’t reach the school’s service. Please check your connection and try again.', 'تعذّر الاتصال بخدمة المدرسة. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.');
+  String get tryAgain => _('Try again', 'إعادة المحاولة');
   String officeHours(String from, String to) => _('Usually replies between $from and $to', 'الرد عادةً بين ${_ltr(from)} و${_ltr(to)}');
   String get typeMessage => _('Write a message', 'اكتبوا رسالة');
   String get send => _('Send', 'إرسال');

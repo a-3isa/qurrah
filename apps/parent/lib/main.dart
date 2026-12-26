@@ -8,7 +8,9 @@ import 'screens/consent.dart';
 import 'screens/home.dart';
 import 'screens/login.dart';
 import 'settings.dart';
+import 'strings.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,6 +61,7 @@ class Gate extends StatefulWidget {
 class _GateState extends State<Gate> {
   Map<String, dynamic>? _me;
   bool _loading = true;
+  bool _failed = false;
   final Push _push = pushFactory();
   bool _pushOn = false;
   String? _lang;
@@ -97,16 +100,19 @@ class _GateState extends State<Gate> {
   Future<void> _load() async {
     setState(() => _loading = true);
     Map<String, dynamic>? me;
+    var failed = false;
     if (widget.api.signedIn) {
       try {
         me = await widget.api.me();
       } catch (_) {
-        me = null;
+        // Still signed in: the connection or the server failed, so offer another try, not the sign-in screen.
+        failed = widget.api.signedIn;
       }
     }
     if (mounted) {
       setState(() {
         _me = me;
+        _failed = failed;
         _loading = false;
       });
     }
@@ -130,6 +136,21 @@ class _GateState extends State<Gate> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_failed) {
+      final s = S.of(context);
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ErrorBox(s.cantReach),
+              const SizedBox(height: 16),
+              MainButton(label: s.tryAgain, onPressed: _load),
+            ]),
+          ),
+        ),
+      );
+    }
     final me = _me;
     if (me == null) return LoginScreen(api: widget.api, onSignedIn: _load);
     // Tracking consent only matters at a school that subscribes to smart bands; others have nothing to consent to.
