@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { Client, login, ownerClient, startApp } from './helpers';
 
-async function sheet(rows: (string | undefined)[][], header = ['Student code', 'First name', 'Last name', 'Arabic name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile', 'Strap']) {
+async function sheet(rows: (string | object | undefined)[][], header = ['Student code', 'First name', 'Last name', 'Arabic name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile', 'Strap']) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Students');
   ws.addRow(header);
@@ -104,6 +104,15 @@ describe('Excel import (e2e)', () => {
     const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email', 'Smart band'];
     const res = await upload(await sheet([['1004', 'Hana', 'Adel', '4-A', 'Mona Adel', 'mona.adel@example.com', 'DC0D30AA4A12']], header), false);
     expect(res.body).toEqual(expect.objectContaining({ imported: true, create: 1, straps: 1 }));
+  });
+
+  it('reads formatted text and formulas as the sheet shows them', async () => {
+    const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email'];
+    const bold = { richText: [{ text: 'Ma' }, { font: { bold: true }, text: 'lak' }] };
+    const formula = { formula: 'CONCATENATE("Has","san")', result: 'Hassan' };
+    const res = await upload(await sheet([['1005', bold, formula, '4-A', 'Rana', 'rana@example.com']], header), false);
+    expect(res.body).toEqual(expect.objectContaining({ imported: true, create: 1 }));
+    expect(await prisma.student.findFirstOrThrow({ where: { code: '1005', school: { name: 'Import School' } } })).toEqual(expect.objectContaining({ firstName: 'Malak', lastName: 'Hassan' }));
   });
 
   it('rejects files that aren’t spreadsheets or lack the columns', async () => {

@@ -77,7 +77,8 @@ export class StudentImportService {
     }
     const ws = wb.worksheets[0];
     if (!ws) throw new BadRequestException('The workbook has no sheets.');
-    const header = (ws.getRow(1).values as unknown[]).map((v) => norm(String(v ?? '')));
+    // `text` is what the cell shows: also for formatted text, links and formulas, whose value is an object.
+    const header = (ws.getRow(1).values as unknown[]).map((_, i) => norm(ws.getRow(1).getCell(i).text));
     const index = new Map<string, number>();
     for (const c of COLUMNS) {
       let i = header.indexOf(norm(c.header));
@@ -89,11 +90,9 @@ export class StudentImportService {
     const rows: Row[] = [];
     ws.eachRow((r, line) => {
       if (line === 1) return;
-      const values = r.values as unknown[];
       const row: Row = { line };
       for (const [key, i] of index) {
-        const v = values[i];
-        const text = v == null ? '' : typeof v === 'object' && 'text' in (v as object) ? String((v as { text: unknown }).text) : String(v);
+        const text = r.getCell(i).text;
         if (text.trim()) (row as Record<string, unknown>)[key] = text.trim();
       }
       if (Object.keys(row).length > 1) rows.push(row);
