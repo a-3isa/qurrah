@@ -19,11 +19,12 @@ export default function ReportCardPage() {
   const [texts, setTexts] = useState<Record<string, string>>({});
 
   const d = card.data;
-  // What is typed starts from what is saved, and starts again after each save.
+  // What is typed starts from what is saved, once: saving one comment must not clear the others.
   useEffect(() => {
     if (!d) return;
     setTexts({ ...Object.fromEntries(Object.entries(d.comments.subjects as Record<string, string>).map(([k, v]) => [`s:${k}`, v])), ct: d.comments.classTeacher ?? '', pr: d.comments.principal ?? '' });
-  }, [d]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, !!d]);
 
   if (!d) return <ErrorNote error={card.error && x(card.error)} />;
   const s = d.snapshot;
