@@ -785,6 +785,78 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('meetings: a time that was just taken says so, and the message stays after the list reloads', (tester) async {
+      await openMessages(
+        tester,
+        school(
+          me_: messagingMe(),
+          more: {
+            '/parent/children/s1/meetings': {
+              'booked': [],
+              'teachers': [
+                {'teacher': {...hana, 'subjects': ['Math'], 'homeroom': false}, 'slots': [
+                  {'id': 'sl1', 'startsAt': '2026-10-04T11:00:00.000Z', 'endsAt': '2026-10-04T11:20:00.000Z', 'place': 'Room 204'},
+                ]},
+              ],
+            },
+            '/parent/children/s1/meetings/sl1/book': http.Response('{"message":"This time has just been taken. Please choose another."}', 400),
+          },
+        ),
+      );
+      await tester.tap(find.text('School'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Meetings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ActionChip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Book this time'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ErrorBox), findsOneWidget);
+      expect(find.text('Your meeting is booked.'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('meetings: a late answer for the first child never shows under the second', (tester) async {
+      final late = Completer<void>();
+      Map<String, Object> free(String place) => {
+            'booked': [
+              {'id': 'b', 'startsAt': '2026-10-04T11:00:00.000Z', 'endsAt': '2026-10-04T11:20:00.000Z', 'place': place},
+            ],
+            'teachers': [],
+          };
+      final inner = school(
+        me_: messagingMe(),
+        more: {
+          '/parent/children': [
+            {'id': 's1', 'firstName': 'Salma', 'lastName': 'Gamal', 'class': {'id': 'c1', 'name': '4-A'}},
+            {'id': 's2', 'firstName': 'Omar', 'lastName': 'Gamal', 'class': {'id': 'c2', 'name': '2-B'}},
+          ],
+          '/parent/children/s1/meetings': free('Room of Salma'),
+          '/parent/children/s2/meetings': free('Room of Omar'),
+        },
+      );
+      await openMessages(
+        tester,
+        MockClient((req) async {
+          if (req.url.path.endsWith('/s1/meetings')) await late.future;
+          return http.Response.fromStream(await inner.send(http.Request(req.method, req.url)..headers.addAll(req.headers)..bodyBytes = req.bodyBytes));
+        }),
+      );
+      await tester.tap(find.text('School'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Meetings'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1)); // still waiting, so it can't settle
+      await tester.tap(find.descendant(of: find.byType(ChildSwitch), matching: find.textContaining('Omar')).last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Room of Omar'), findsOneWidget);
+      late.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Room of Omar'), findsOneWidget);
+      expect(find.textContaining('Room of Salma'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     test('the classroom line on the consent screen speaks of the child as the school recorded them', () {
       expect(S.en.c2('FEMALE'), 'Which classroom she is in during school hours');
       expect(S.en.c2('MALE'), 'Which classroom he is in during school hours');
