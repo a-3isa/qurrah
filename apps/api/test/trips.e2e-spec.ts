@@ -4,6 +4,7 @@ import { Client, kid, login, ownerClient, schoolWeek, startApp, wideYear } from 
 import { TripsService } from '../src/activities/trips';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { AttendanceJobs } from '../src/attendance/attendance';
+import { AttendanceService } from '../src/attendance/attendance.service';
 import { zonedTime } from '../src/common/time';
 
 // A school week far enough ahead that "the deadline is still to come" holds whenever this runs.
@@ -323,6 +324,16 @@ describe('Activities: trips and permission slips (e2e)', () => {
       expect(await salmaOn(W.mon)).toEqual([[1, 'PRESENT', id.homeroom], [2, 'LATE', id.homeroom], [3, 'ON_TRIP', adminId]]);
       await admin.post(`/api/trips/${t}/cancel`).expect(201);
       expect(await salmaOn(W.mon)).toEqual([[1, 'PRESENT', id.homeroom], [2, 'LATE', id.homeroom]]);
+    });
+
+    it('keeps a mark saved over the trip’s own after cancelling', async () => {
+      const t = await going(W.wed, {});
+      await admin.post(`/api/trips/${t}/close`).expect(201);
+      const adminId = (await prisma.user.findFirstOrThrow({ where: { email: 'admin@trip.eg' } })).id;
+      // She stayed behind after all, and Student Affairs marked her present.
+      await app.get(AttendanceService).mark({ id: adminId, role: 'SCHOOL_ADMIN', schoolId } as any, schoolId, id.classB, id.period1, W.wed, [{ studentId: id.Salma, status: 'PRESENT' }], zonedTime(W.wed, '12:00', 'Africa/Cairo'));
+      await admin.post(`/api/trips/${t}/cancel`).expect(201);
+      expect(await salmaOn(W.wed)).toEqual([[1, 'PRESENT', adminId]]);
     });
   });
 

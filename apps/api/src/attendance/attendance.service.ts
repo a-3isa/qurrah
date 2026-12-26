@@ -210,7 +210,8 @@ export class AttendanceService {
         this.prisma.attendanceRecord.upsert({
           where: { studentId_date_periodId: { studentId: m.studentId, date: day, periodId } },
           create: { schoolId, classId, periodId, date: day, studentId: m.studentId, status: m.status, source: AttendanceSource.MANUAL, reason: m.reason, markedById: user.id },
-          update: { status: m.status, source: AttendanceSource.MANUAL, reason: m.reason ?? null, markedById: user.id },
+          // The mark is the teacher's now, so cancelling a trip must not remove it.
+          update: { status: m.status, source: AttendanceSource.MANUAL, reason: m.reason ?? null, markedById: user.id, tripId: null },
         }),
       ),
     );
