@@ -130,8 +130,18 @@ bool connectMqtt() {
   }
   mqtt.setServer(cfg.mqttHost.c_str(), cfg.mqttPort);
   mqtt.setBufferSize(MQTT_MAX_PACKET_SIZE);
+  // The watchdog restarts the board after 30 s, and a restart loses the backlog. Left alone, a server that
+  // doesn't answer holds us for longer than that. So: look the name up first (up to 15 s), feed the
+  // watchdog, then allow 5 s to connect, 8 s for TLS and 4 s for the login.
+  IPAddress ip;
+  bool found = WiFi.hostByName(cfg.mqttHost.c_str(), ip);
+  esp_task_wdt_reset();
+  tlsClient.setTimeout(5);
+  tlsClient.setHandshakeTimeout(8);
+  mqtt.setSocketTimeout(4);
   String clientId = "gw-" + cfg.serial;
-  bool ok = mqtt.connect(clientId.c_str(), cfg.serial.c_str(), cfg.secret.c_str());
+  bool ok = found && mqtt.connect(clientId.c_str(), cfg.serial.c_str(), cfg.secret.c_str());
+  esp_task_wdt_reset();
   if (ok) {
     mqttRetry.succeeded();
     Serial.println("MQTT connected");
@@ -176,6 +186,7 @@ void publishBacklog() {
       return;
     }
     backlog.erase(backlog.begin(), backlog.begin() + n);
+    esp_task_wdt_reset();  // a long backlog takes many chunks
   } while (!backlog.empty());
   digitalWrite(LED_PIN, !digitalRead(LED_PIN));
 }
