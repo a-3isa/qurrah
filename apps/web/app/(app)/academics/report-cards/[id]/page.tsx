@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { patch, post } from '@/lib/api';
 import { useAction, useApi, useUnsaved } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
@@ -16,18 +16,14 @@ export default function ReportCardPage() {
   const { t, x, lang, subject } = useI18n();
   const card = useApi<any>(`/academics/report-cards/${id}`);
   const act = useAction();
+  /** Only the boxes typed in; the others show what is saved. */
   const [texts, setTexts] = useState<Record<string, string>>({});
 
   const d = card.data;
-  // What is typed starts from what is saved, once: saving one comment must not clear the others.
-  useEffect(() => {
-    if (!d) return;
-    setTexts({ ...Object.fromEntries(Object.entries(d.comments.subjects as Record<string, string>).map(([k, v]) => [`s:${k}`, v])), ct: d.comments.classTeacher ?? '', pr: d.comments.principal ?? '' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, !!d]);
-
   const saved = (key: string): string => (key === 'ct' ? d.comments.classTeacher : key === 'pr' ? d.comments.principal : d.comments.subjects[key.slice(2)]) ?? '';
-  useUnsaved(!!d && Object.keys(texts).some((key) => texts[key] !== saved(key)), t.common.leaveUnsaved);
+  // Trimmed, as the API saves it.
+  const changed = (key: string) => texts[key] !== undefined && texts[key].trim() !== saved(key);
+  useUnsaved(!!d && Object.keys(texts).some(changed), t.common.leaveUnsaved);
 
   if (!d) return <ErrorNote error={card.error && x(card.error)} />;
   const s = d.snapshot;
@@ -36,7 +32,11 @@ export default function ReportCardPage() {
   async function saveComment(key: string) {
     const text = texts[key] ?? '';
     const body = key === 'ct' ? { classTeacherComment: text } : key === 'pr' ? { principalComment: text } : { subjectId: key.slice(2), comment: text };
-    if (await act.run(async () => card.setData(await patch(`/academics/report-cards/${id}/comments`, body)))) toast(t.acad.commentSaved);
+    const ok = await act.run(async () => {
+      card.setData(await patch(`/academics/report-cards/${id}/comments`, body));
+      setTexts((v) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== key && changed(k))));
+    });
+    if (ok) toast(t.acad.commentSaved);
   }
 
   async function publish() {
@@ -56,13 +56,12 @@ export default function ReportCardPage() {
   }
 
   const box = (key: string, label: string, allowed: boolean) => {
-    const changed = (texts[key] ?? '') !== saved(key);
     return (
       <div className="rc-edit" key={key}>
         <label className="small" htmlFor={`rc-${key}`}><b>{label}</b></label>
-        <textarea id={`rc-${key}`} className="input" maxLength={600} disabled={!allowed || published || act.busy} value={texts[key] ?? ''} onChange={(e) => setTexts((v) => ({ ...v, [key]: e.target.value }))} />
+        <textarea id={`rc-${key}`} className="input" maxLength={600} disabled={!allowed || published || act.busy} value={texts[key] ?? saved(key)} onChange={(e) => setTexts((v) => ({ ...v, [key]: e.target.value }))} />
         {allowed && !published && (
-          <div><button type="button" className="btn small" disabled={!changed || act.busy} onClick={() => void saveComment(key)}>{t.acad.saveComment}</button></div>
+          <div><button type="button" className="btn small" disabled={!changed(key) || act.busy} onClick={() => void saveComment(key)}>{t.acad.saveComment}</button></div>
         )}
       </div>
     );

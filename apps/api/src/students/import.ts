@@ -45,6 +45,12 @@ export interface ImportReport {
   imported: boolean;
 }
 
+/** A cell's text. On a link it can also be formatted text, a number or nothing, despite its type. */
+export function cellText(cell: { text: unknown }): string {
+  const text = cell.text as { richText?: { text: string }[] } | string | number | undefined;
+  return typeof text === 'object' && text?.richText ? text.richText.map((part) => part.text).join('') : String(text ?? '');
+}
+
 @Injectable()
 export class StudentImportService {
   constructor(
@@ -78,7 +84,7 @@ export class StudentImportService {
     const ws = wb.worksheets[0];
     if (!ws) throw new BadRequestException('The workbook has no sheets.');
     // `text` is what the cell shows: also for formatted text, links and formulas, whose value is an object.
-    const header = (ws.getRow(1).values as unknown[]).map((_, i) => norm(ws.getRow(1).getCell(i).text));
+    const header = (ws.getRow(1).values as unknown[]).map((_, i) => norm(cellText(ws.getRow(1).getCell(i))));
     const index = new Map<string, number>();
     for (const c of COLUMNS) {
       let i = header.indexOf(norm(c.header));
@@ -92,7 +98,7 @@ export class StudentImportService {
       if (line === 1) return;
       const row: Row = { line };
       for (const [key, i] of index) {
-        const text = r.getCell(i).text;
+        const text = cellText(r.getCell(i));
         if (text.trim()) (row as Record<string, unknown>)[key] = text.trim();
       }
       if (Object.keys(row).length > 1) rows.push(row);
