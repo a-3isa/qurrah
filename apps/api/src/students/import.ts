@@ -45,6 +45,12 @@ export interface ImportReport {
   imported: boolean;
 }
 
+/** A cell's text. On a link it can also be formatted text, a number or nothing, despite its type. */
+export function cellText(cell: { text: unknown }): string {
+  const text = cell.text as { richText?: { text: string }[] } | string | number | undefined;
+  return typeof text === 'object' && text?.richText ? text.richText.map((part) => part.text).join('') : String(text ?? '');
+}
+
 @Injectable()
 export class StudentImportService {
   constructor(
@@ -77,7 +83,8 @@ export class StudentImportService {
     }
     const ws = wb.worksheets[0];
     if (!ws) throw new BadRequestException('The workbook has no sheets.');
-    const header = (ws.getRow(1).values as unknown[]).map((v) => norm(String(v ?? '')));
+    // `text` is what the cell shows: also for formatted text, links and formulas, whose value is an object.
+    const header = (ws.getRow(1).values as unknown[]).map((_, i) => norm(cellText(ws.getRow(1).getCell(i))));
     const index = new Map<string, number>();
     for (const c of COLUMNS) {
       let i = header.indexOf(norm(c.header));
@@ -89,11 +96,9 @@ export class StudentImportService {
     const rows: Row[] = [];
     ws.eachRow((r, line) => {
       if (line === 1) return;
-      const values = r.values as unknown[];
       const row: Row = { line };
       for (const [key, i] of index) {
-        const v = values[i];
-        const text = v == null ? '' : typeof v === 'object' && 'text' in (v as object) ? String((v as { text: unknown }).text) : String(v);
+        const text = cellText(r.getCell(i));
         if (text.trim()) (row as Record<string, unknown>)[key] = text.trim();
       }
       if (Object.keys(row).length > 1) rows.push(row);
@@ -111,13 +116,16 @@ export class StudentImportService {
     const errors: ImportReport['errors'] = [];
     const strapsAllowed = await this.hasStraps(schoolId);
     const classes = new Map((await this.prisma.class.findMany({ where: { schoolId } })).map((c) => [c.name.toLowerCase(), c.id]));
-    const existing = new Map((await this.prisma.student.findMany({ where: { schoolId }, include: { guardians: true, strap: true } })).map((s) => [s.code, s]));
+    const existing = new Map((await this.prisma.student.findMany({ where: { schoolId }, include: { guardians: { include: { user: { select: { email: true } } } }, strap: true } })).map((s) => [s.code, s]));
     const straps = new Map((await this.prisma.strap.findMany({ where: { schoolId } })).map((s) => [s.mac, s]));
     // Emails already used by someone who isn't a parent at this school can't be linked.
     const emails = rows.flatMap((r) => [r.motherEmail, r.fatherEmail, r.guardianEmail]).filter((e): e is string => !!e).map((e) => e.trim().toLowerCase());
-    const taken = new Set(
-      (await this.prisma.user.findMany({ where: { email: { in: emails }, NOT: { role: Role.PARENT, schoolId } }, select: { email: true } })).map((u) => u.email),
-    );
+    const phones = rows.flatMap((r) => [r.motherPhone, r.fatherPhone, r.guardianPhone]).filter((p): p is string => !!p).map((p) => p.replace(/\s/g, ''));
+    const accounts = await this.prisma.user.findMany({ where: { OR: [{ email: { in: emails } }, { phone: { in: phones } }] }, select: { email: true, phone: true, role: true, schoolId: true } });
+    const taken = new Set(accounts.filter((u) => u.role !== Role.PARENT || u.schoolId !== schoolId).map((u) => u.email));
+    // A parent who already has an account keeps the mobile saved there, so only new parents' mobiles can clash.
+    const registered = new Set(accounts.map((u) => u.email));
+    const mobileOf = new Map(accounts.flatMap((u): [string, string | null][] => (u.phone ? [[u.phone, u.email]] : [])));
     const seenCodes = new Set<string>();
     const seenMacs = new Set<string>();
 
@@ -129,6 +137,8 @@ export class StudentImportService {
         seenCodes.add(r.code);
       }
       if (r.class && !classes.has(r.class.toLowerCase())) err(`There is no class called “${r.class}”. Add it first or fix the name.`);
+      const before = r.code ? existing.get(r.code) : undefined;
+      const family = new Set(before?.guardians.map((g) => g.user.email));
       // A parent needs a name and an email (they sign up in the app with it); the mobile is optional.
       for (const [name, email, phone, who] of [[r.motherName, r.motherEmail, r.motherPhone, 'Mother'], [r.fatherName, r.fatherEmail, r.fatherPhone, 'Father'], [r.guardianName, r.guardianEmail, r.guardianPhone, 'Guardian']] as const) {
         if (!name && !email && !phone) continue;
@@ -136,10 +146,18 @@ export class StudentImportService {
         if (!email) err(`${who} email is missing: parents sign up in the app with it.`);
         else if (!EMAIL.test(email.trim())) err(`${who} email “${email}” isn’t a valid email address.`);
         else if (taken.has(email.trim().toLowerCase())) err(`${who} email “${email}” belongs to another account.`);
-        if (phone && !PHONE.test(phone.replace(/\s/g, ''))) err(`${who} mobile “${phone}” needs the country code, like +201001234567.`);
+        const mobile = phone?.replace(/\s/g, '');
+        if (mobile && !PHONE.test(mobile)) err(`${who} mobile “${phone}” needs the country code, like +201001234567.`);
+        // The rest would stop the import half way. A mother, father or guardian the child already has is left as they are.
+        if (!email || before?.guardians.some((g) => g.relation === who.toUpperCase())) continue;
+        const address = email.trim().toLowerCase();
+        if (family.has(address)) err(`${who} email “${email}” is already used by another parent of this student.`);
+        family.add(address);
+        if (!mobile || registered.has(address)) continue;
+        if (mobileOf.has(mobile) && mobileOf.get(mobile) !== address) err(`${who} mobile “${phone}” belongs to another parent or account.`);
+        else mobileOf.set(mobile, address);
       }
       // Every student has at least one parent or guardian.
-      const before = r.code ? existing.get(r.code) : undefined;
       if (!before?.guardians.length && !(r.motherEmail || r.fatherEmail || r.guardianEmail)) {
         err('Each student needs at least one parent or guardian: fill the mother, father or guardian columns.');
       }

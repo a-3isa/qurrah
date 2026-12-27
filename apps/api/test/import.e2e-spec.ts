@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { Client, login, ownerClient, startApp } from './helpers';
 
-async function sheet(rows: (string | undefined)[][], header = ['Student code', 'First name', 'Last name', 'Arabic name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile', 'Strap']) {
+async function sheet(rows: (string | object | undefined)[][], header = ['Student code', 'First name', 'Last name', 'Arabic name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile', 'Strap']) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Students');
   ws.addRow(header);
@@ -104,6 +104,46 @@ describe('Excel import (e2e)', () => {
     const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email', 'Smart band'];
     const res = await upload(await sheet([['1004', 'Hana', 'Adel', '4-A', 'Mona Adel', 'mona.adel@example.com', 'DC0D30AA4A12']], header), false);
     expect(res.body).toEqual(expect.objectContaining({ imported: true, create: 1, straps: 1 }));
+  });
+
+  it('reads formatted text and formulas as the sheet shows them', async () => {
+    const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email'];
+    const bold = { richText: [{ text: 'Ma' }, { font: { bold: true }, text: 'lak' }] };
+    const formula = { formula: 'CONCATENATE("Has","san")', result: 'Hassan' };
+    const res = await upload(await sheet([['1005', bold, formula, '4-A', 'Rana', 'rana@example.com']], header), false);
+    expect(res.body).toEqual(expect.objectContaining({ imported: true, create: 1 }));
+    expect(await prisma.student.findFirstOrThrow({ where: { code: '1005', school: { name: 'Import School' } } })).toEqual(expect.objectContaining({ firstName: 'Malak', lastName: 'Hassan' }));
+  });
+
+  it('reads a link whose text is formatted, in the heading and in a row', async () => {
+    const link = (a: string, b: string) => ({ text: { richText: [{ text: a }, { font: { bold: true }, text: b }] }, hyperlink: 'mailto:salma@example.com' });
+    const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', link('Mother ', 'email')];
+    const res = await upload(await sheet([['1006', 'Salma', 'Nabil', '4-A', 'Hoda', link('salma', '@example.com')]], header as string[]), false);
+    expect(res.body).toEqual(expect.objectContaining({ imported: true, create: 1, parents: 1 }));
+    expect(await prisma.user.count({ where: { email: 'salma@example.com' } })).toBe(1);
+  });
+
+  it('finds parents’ clashing mobiles and emails in the preview, before anything is written', async () => {
+    const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile'];
+    const file = await sheet([
+      ['1010', 'Adam', 'Ali', '4-A', 'Hala', 'hala@example.com', '+201001234567'], // Nadia's, from the first import
+      ['1011', 'Sara', 'Ali', '4-A', 'Rasha', 'rasha@example.com', '+20 144 100 0001'],
+      ['1012', 'Omar', 'Zaki', '4-A', 'Heba', 'heba.z@example.com', '+201441000001'], // Rasha's, one row up
+      ['1013', 'Lina', 'Adel', '4-A', 'Mai', 'family@example.com', undefined, 'Adel', 'Family@example.com'],
+      ['1014', 'Ziad', 'Ali', '4-A', 'Rasha', 'Rasha@example.com', '+201441000001'], // the same mother twice is fine
+      ['1001', 'Layla', 'Hussein', '4-A', 'Nadia', 'nadia@example.com', '+201001234567'], // already in: fine
+    ], header);
+    const problems = [
+      '2: Mother mobile “+201001234567” belongs to another parent or account.',
+      '4: Mother mobile “+201441000001” belongs to another parent or account.',
+      '5: Father email “Family@example.com” is already used by another parent of this student.',
+    ];
+    for (const preview of [true, false]) {
+      const res = await upload(file, preview);
+      expect(res.body.errors.map((e: any) => `${e.row}: ${e.message}`)).toEqual(problems);
+      expect(res.body.imported).toBe(false);
+    }
+    expect(await prisma.student.count({ where: { code: { in: ['1010', '1011', '1012', '1013', '1014'] }, school: { name: 'Import School' } } })).toBe(0);
   });
 
   it('rejects files that aren’t spreadsheets or lack the columns', async () => {
