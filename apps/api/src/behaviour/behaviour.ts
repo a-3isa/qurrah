@@ -178,7 +178,7 @@ export class BehaviourService {
     if (note.kind !== BehaviourKind.INCIDENT && (dto.severity || dto.actionTaken || dto.place)) throw new BadRequestException('Only incidents have a severity, an action taken and a place.');
     const data = defined({
       category: dto.category, text: dto.text?.trim(), points: dto.points, visibleToParents: dto.visibleToParents,
-      severity: dto.severity, actionTaken: dto.actionTaken?.trim(), place: dto.place?.trim(),
+      severity: dto.severity, actionTaken: dto.actionTaken === undefined ? undefined : dto.actionTaken.trim() || null, place: dto.place === undefined ? undefined : dto.place.trim() || null,
     });
     await this.prisma.behaviourNote.updateMany({ where: { id, schoolId, withdrawnAt: null }, data });
     await this.audit.log(user, 'behaviour.edit', 'student', note.studentId, { noteId: id, ...dto });

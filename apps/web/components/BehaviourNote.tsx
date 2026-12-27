@@ -64,7 +64,7 @@ export function NoteModal({ student, note, onClose, onSaved }: {
     const body: Record<string, unknown> = {
       category, text: text.trim(), visibleToParents: share,
       ...(merits ? (points === '' ? (note ? { points: null } : {}) : { points: Number(points) }) : {}),
-      ...(kind === 'INCIDENT' ? { severity, actionTaken: action.trim() || undefined, place: place.trim() || undefined } : {}),
+      ...(kind === 'INCIDENT' ? { severity, actionTaken: action.trim(), place: place.trim() } : {}),
     };
     const ok = await act.run(() => (note
       ? patch(`/behaviour/${note.id}`, body)

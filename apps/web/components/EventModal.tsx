@@ -101,7 +101,7 @@ export function EventModal({ event, onClose, onSaved }: {
   const published = !!event?.publishedAt;
 
   const body = () => ({
-    title: v.title.trim(), description: v.description.trim() || undefined, place: v.place.trim() || undefined, allDay: v.allDay,
+    title: v.title.trim(), description: v.description.trim(), place: v.place.trim(), allDay: v.allDay,
     startsAt: cairoInstant(v.startDay, v.allDay ? '00:00' : v.startTime).toISOString(),
     endsAt: cairoInstant(v.endDay || v.startDay, v.allDay ? '23:59' : v.endTime).toISOString(),
     audience: v.audience,
