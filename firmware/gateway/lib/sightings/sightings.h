@@ -49,9 +49,55 @@ inline bool macAllowed(const std::string& mac, const std::string& prefix) {
   return prefix.empty() || mac.rfind(prefix, 0) == 0;
 }
 
-/** Adds a window to the backlog. If more than `max` readings are waiting, the oldest are dropped. */
+/**
+ * Keeps at most two readings per strap per minute: the loudest, and the loudest at least 3 s away from
+ * it, because the server wants two readings that far apart at a gate and one a minute in a room.
+ * Readings without a time are all kept. The order stays the same.
+ */
+inline void thin(Backlog& backlog) {
+  const std::size_t n = backlog.size();
+  std::vector<bool> keep(n, false), done(n, false);
+  for (std::size_t i = 0; i < n; i++) {
+    if (done[i]) continue;
+    const uint64_t at = backlog[i].second.at;
+    if (at == 0) {
+      keep[i] = true;
+      continue;
+    }
+    const uint64_t start = at - at % 60000;
+    auto same = [&](std::size_t j) {
+      const uint64_t t = backlog[j].second.at;
+      return t >= start && t < start + 60000 && backlog[j].first == backlog[i].first;
+    };
+    std::size_t best = i, second = n;
+    for (std::size_t j = i; j < n; j++) {
+      if (!same(j)) continue;
+      done[j] = true;
+      if (backlog[j].second.rssi > backlog[best].second.rssi) best = j;
+    }
+    const uint64_t top = backlog[best].second.at;
+    for (std::size_t j = i; j < n; j++) {
+      if (!same(j)) continue;
+      const uint64_t t = backlog[j].second.at;
+      if ((t > top ? t - top : top - t) < 3000) continue;
+      if (second == n || backlog[j].second.rssi > backlog[second].second.rssi) second = j;
+    }
+    keep[best] = true;
+    if (second < n) keep[second] = true;
+  }
+  std::size_t kept = 0;
+  for (std::size_t i = 0; i < n; i++) {
+    if (!keep[i]) continue;
+    if (kept != i) backlog[kept] = std::move(backlog[i]);
+    kept++;
+  }
+  backlog.erase(backlog.begin() + static_cast<std::ptrdiff_t>(kept), backlog.end());
+}
+
+/** Adds a window to the backlog. If more than `max` readings are waiting, it is thinned; if that isn't enough, the oldest are dropped. */
 inline void addToBacklog(Backlog& backlog, const Window& taken, std::size_t max) {
   for (const auto& reading : taken) backlog.push_back(reading);
+  if (backlog.size() > max) thin(backlog);
   if (backlog.size() > max) backlog.erase(backlog.begin(), backlog.begin() + static_cast<std::ptrdiff_t>(backlog.size() - max));
 }
 

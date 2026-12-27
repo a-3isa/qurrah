@@ -102,6 +102,40 @@ void test_backlog_cap_applies_to_one_big_window() {
   TEST_ASSERT_EQUAL(4, (int)b.size());
 }
 
+void test_a_full_backlog_keeps_two_readings_a_minute_for_each_strap() {
+  Backlog b;
+  const uint64_t minute = 29000000ull * 60000;
+  // One strap heard every 10 s for two minutes, loudest at 20 s and next loudest right beside it at 21 s.
+  const int rssi[] = {-80, -75, -60, -70, -78, -79};
+  for (int m = 0; m < 2; m++) {
+    for (int i = 0; i < 6; i++) b.push_back({STRAP, {rssi[i], minute + m * 60000 + i * 10000, -1}});
+    b.push_back({STRAP, {-61, minute + m * 60000 + 21000, -1}});
+  }
+  Window w;
+  hear(w, "B", -60, minute + 120000, -1);
+  addToBacklog(b, w, 14);
+  TEST_ASSERT_EQUAL(5, (int)b.size());
+  TEST_ASSERT_TRUE(b[0].second.at == minute + 20000);
+  TEST_ASSERT_TRUE(b[1].second.at == minute + 30000);  // not the one a second later: a gate needs 3 s between them
+  TEST_ASSERT_TRUE(b[2].second.at == minute + 80000);
+  TEST_ASSERT_EQUAL_STRING("B", b[4].first.c_str());
+}
+
+void test_a_class_offline_for_25_minutes_keeps_every_minute() {
+  Backlog b;
+  const uint64_t minute = 29000000ull * 60000;
+  for (int t = 0; t < 25 * 60; t += 5) {  // 28 straps, a window every 5 s
+    Window w;
+    for (int s = 0; s < 28; s++) hear(w, "S" + std::to_string(s), -60 - (t + s) % 20, minute + t * 1000ull + s, -1);
+    addToBacklog(b, w, 1500);
+    TEST_ASSERT_TRUE(b.size() <= 1500);
+  }
+  bool heard[28][25] = {};
+  for (const auto& r : b) heard[std::stoi(r.first.substr(1))][(r.second.at - minute) / 60000] = true;
+  for (auto& strap : heard)
+    for (bool m : strap) TEST_ASSERT_TRUE(m);
+}
+
 void test_retry_waits_double_each_time_up_to_the_most() {
   // random = 0 gives the shortest wait: half of the cap.
   TEST_ASSERT_EQUAL_UINT32(0, retryAfter(0, 2000, 60000, 0));
@@ -179,6 +213,8 @@ int main(int, char**) {
   RUN_TEST(test_backlog_keeps_everything_while_it_has_room);
   RUN_TEST(test_backlog_drops_the_oldest_when_full);
   RUN_TEST(test_backlog_cap_applies_to_one_big_window);
+  RUN_TEST(test_a_full_backlog_keeps_two_readings_a_minute_for_each_strap);
+  RUN_TEST(test_a_class_offline_for_25_minutes_keeps_every_minute);
   RUN_TEST(test_retry_waits_double_each_time_up_to_the_most);
   RUN_TEST(test_retry_waits_stay_in_the_upper_half_of_the_cap);
   RUN_TEST(test_readers_that_failed_together_come_back_spread_out);
