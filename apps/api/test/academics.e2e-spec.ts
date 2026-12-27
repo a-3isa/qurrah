@@ -324,6 +324,17 @@ describe('Academics (e2e)', () => {
       expect((await admin.get(`/api/academics/report-cards/${id.cardAli}`).expect(200)).body.canEdit.principal).toBe(true);
     });
 
+    it('keeps both comments when two teachers save at the same moment', async () => {
+      const comment = (c: Client, subjectId: string, text: string) => c.patch(`/api/academics/report-cards/${id.cardAli}/comments`, { subjectId, comment: text }).expect(200);
+      for (let i = 0; i < 10; i++) {
+        await Promise.all([comment(t1, id.math, `Math ${i}`), comment(admin, id.english, `English ${i}`)]);
+        const { subjectComments } = await prisma.reportCard.findUniqueOrThrow({ where: { id: id.cardAli } });
+        expect(subjectComments).toEqual({ [id.math]: `Math ${i}`, [id.english]: `English ${i}` });
+      }
+      await comment(t1, id.math, 'Ali works hard in every lesson.');
+      await comment(admin, id.english, 'Good progress in reading.');
+    });
+
     it('builds the card from published marks, comments, the class teacher and the days at school', async () => {
       await prisma.attendanceRecord.createMany({
         data: [['2026-10-04', 'PRESENT'], ['2026-10-05', 'LATE'], ['2026-10-06', 'ABSENT']].map(([date, status]) => ({

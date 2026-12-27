@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { blobUrl, dateTimeCairo, del, patch, post, upload } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
@@ -139,16 +139,18 @@ function Editor({ draft, teacher, onClose, onSaved }: { draft: any | null; teach
     return () => { live = false; };
   }, [audience]);
 
+  /** The draft already saved, so a second press after a failed upload changes it and doesn't add another. */
+  const savedId = useRef<string | null>(draft?.id ?? null);
+
   async function save(sendNow: boolean) {
+    if (sendNow && reach !== null && !window.confirm(t.ann.confirmSend(reach))) return;
     let sentTo: number | null = null;
     const ok = await act.run(async () => {
       const payload = { title: title.trim(), body: body.trim(), audience };
-      const saved = draft ? await patch(`/announcements/${draft.id}`, payload) : await post('/announcements', payload);
-      if (file) await upload(`/announcements/${saved.id}/file`, file, {}, 'PUT');
-      if (sendNow) {
-        if (reach !== null && !window.confirm(t.ann.confirmSend(reach))) throw new Error('');
-        sentTo = (await post(`/announcements/${saved.id}/send`)).recipients;
-      }
+      const id: string = (savedId.current ? await patch(`/announcements/${savedId.current}`, payload) : await post('/announcements', payload)).id;
+      savedId.current = id;
+      if (file) await upload(`/announcements/${id}/file`, file, {}, 'PUT');
+      if (sendNow) sentTo = (await post(`/announcements/${id}/send`)).recipients;
     });
     if (ok) await onSaved(sentTo);
   }

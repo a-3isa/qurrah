@@ -239,6 +239,8 @@ describe('Activities: events, photos and the calendar (e2e)', () => {
       await other.get(`/api/events/${id.event}`).expect(404);
       await other.post(`/api/events/${id.event}/publish`).expect(404);
       await teacher.delete(`/api/events/${id.event}`).expect(403);
+      await admin.patch(`/api/events/${id.event}`, { place: 'Main hall', description: 'Bring water.' }).expect(200);
+      expect((await admin.patch(`/api/events/${id.event}`, { place: '' }).expect(200)).body).toMatchObject({ place: null, description: 'Bring water.' }); // emptied, and the other left alone
       await admin.delete(`/api/events/${id.event}`).expect(200);
       expect(await prisma.eventPhoto.count({ where: { eventId: id.event } })).toBe(0);
       await admin.get(`/api/events/${id.event}`).expect(404);

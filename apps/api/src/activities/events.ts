@@ -134,8 +134,8 @@ export class EventsService {
     this.checkTimes(dto.startsAt ? new Date(dto.startsAt) : event.startsAt, dto.endsAt ? new Date(dto.endsAt) : event.endsAt);
     if (dto.audience) await this.audience.validate(schoolId, dto.audience);
     const data = defined({
-      title: dto.title?.trim(), description: dto.description?.trim(), startsAt: dto.startsAt ? new Date(dto.startsAt) : undefined, endsAt: dto.endsAt ? new Date(dto.endsAt) : undefined,
-      allDay: dto.allDay, place: dto.place?.trim(), audience: dto.audience ? { kind: dto.audience.kind, ids: dto.audience.ids ?? [] } : undefined,
+      title: dto.title?.trim(), description: dto.description === undefined ? undefined : dto.description.trim() || null, startsAt: dto.startsAt ? new Date(dto.startsAt) : undefined, endsAt: dto.endsAt ? new Date(dto.endsAt) : undefined,
+      allDay: dto.allDay, place: dto.place === undefined ? undefined : dto.place.trim() || null, audience: dto.audience ? { kind: dto.audience.kind, ids: dto.audience.ids ?? [] } : undefined,
     });
     await this.prisma.event.updateMany({ where: { id, schoolId }, data });
     await this.audit.log(user, 'event.update', 'event', id, { fields: Object.keys(dto) });

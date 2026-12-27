@@ -57,7 +57,13 @@ export class ChatGateway implements OnGatewayConnection {
   /** Is this person connected on any server? */
   async isOnline(userId: string): Promise<boolean> {
     if (!this.server) return false;
-    return (await this.server.in(room(userId)).fetchSockets()).length > 0;
+    try {
+      return (await this.server.in(room(userId)).fetchSockets()).length > 0;
+    } catch (e) {
+      // Another server didn't answer in time. The message is already saved, so notify as if they were away.
+      this.logger.warn(`could not tell who is online: ${(e as Error).message}`);
+      return false;
+    }
   }
 
   /** Closes this person's open chat connections on every server (they lost access or signed out). */

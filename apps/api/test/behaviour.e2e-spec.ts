@@ -101,6 +101,7 @@ describe('Behaviour (e2e)', () => {
       expect((await notes(id.p1)).length).toBe(before + 1);
       expect((await notes(id.p1)).at(-1)!.title).toBe('A note from school about Ali');
       await admin.patch(`/api/behaviour/${incident.id}`, { visibleToParents: true }).expect(200); // already shared: no second notification
+      expect((await admin.patch(`/api/behaviour/${incident.id}`, { place: '' }).expect(200)).body).toMatchObject({ place: null, actionTaken: 'Spoke with him and his mother.' });
       expect((await notes(id.p1)).length).toBe(before + 1);
     });
 
