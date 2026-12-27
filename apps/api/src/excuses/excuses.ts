@@ -324,7 +324,7 @@ export class ExcusesService {
 
   /** Tells the dashboard to find the child: an urgent follow-up, and a message to every admin. Once per child per day. */
   private async raiseAlert(studentId: string, date: string, why: AlertReason, now: Date, tx: Prisma.TransactionClient) {
-    if ((await atSchool(this.prisma, [{ studentId, date: dbDate(date) }])).size) return false;
+    if ((await atSchool(tx, [{ studentId, date: dbDate(date) }])).size) return false;
     const locked = await tx.absenceNotice.updateMany({ where: { studentId, date: dbDate(date), alertedAt: null }, data: { alertedAt: now } });
     if (!locked.count) return false;
     await this.alertFor([{ studentId, date: dbDate(date) }], why, tx);
