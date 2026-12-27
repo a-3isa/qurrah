@@ -8,6 +8,7 @@ export const en = {
     justNow: 'Updated just now', secondsAgo: (s: number) => `Updated ${s} s ago`,
     on: 'On', off: 'Off', add: 'Add', remove: 'Remove', cancel: 'Cancel', close: 'Close', back: 'Back', open: 'Open', choose: 'Choose',
     name: 'Name', class: 'Class', email: 'Email', date: 'Date', allClasses: 'All classes', searchName: 'Search by name', timeHint: 'Use 24-hour time, like 14:30',
+    leaveUnsaved: 'You have unsaved changes. Leave without saving?',
   },
   status: { PRESENT: 'Present', LATE: 'Late', ABSENT: 'Absent', EXCUSED: 'Excused', ON_TRIP: 'On a trip' },
   roles: { OWNER: 'Platform owner', SCHOOL_ADMIN: 'Student Affairs', TEACHER: 'Teacher', TRANSPORT: 'Transport', NURSE: 'Nurse', CANTEEN: 'Canteen', ACCOUNTANT: 'Accountant', SOCIAL_WORKER: 'Social worker', PARENT: 'Parent' },
@@ -197,6 +198,7 @@ export const en = {
   },
   att: {
     period: (n: number) => `Period ${n}`,
+    lessonEnded: 'This lesson has ended. Please save the register to move on.',
     saveN: (n: number) => `Save register (${n})`, saved: 'Saved', savedToast: (n: number) => (n === 1 ? 'Saved 1 change' : `Saved ${n} changes`),
     countPresent: (n: number) => `${n} present`, countLate: (n: number) => `${n} late`, countAbsent: (n: number) => `${n} absent`, countExcused: (n: number) => `${n} excused`,
     subStraps: 'Live from the smart bands, refreshed every 15 seconds. If a student forgot their band, tap Present.',
@@ -582,6 +584,7 @@ export const ar: Dict = {
     justNow: 'تم التحديث الآن', secondsAgo: (s) => `آخر تحديث منذ ${s} ث`,
     on: 'مفعّل', off: 'متوقف', add: 'إضافة', remove: 'إزالة', cancel: 'إلغاء', close: 'إغلاق', back: 'رجوع', open: 'فتح', choose: 'اختر',
     name: 'الاسم', class: 'الفصل', email: 'البريد الإلكتروني', date: 'التاريخ', allClasses: 'كل الفصول', searchName: 'البحث بالاسم', timeHint: 'اكتبوا الوقت بنظام 24 ساعة، مثل 14:30',
+    leaveUnsaved: 'لديكم تغييرات لم تُحفظ. هل تودّون المغادرة دون حفظ؟',
   },
   status: { PRESENT: 'حاضر', LATE: 'متأخر', ABSENT: 'غائب', EXCUSED: 'بعذر', ON_TRIP: 'في رحلة' },
   roles: { OWNER: 'مالك المنصة', SCHOOL_ADMIN: 'شؤون الطلبة', TEACHER: 'معلم', TRANSPORT: 'النقل المدرسي', NURSE: 'العيادة المدرسية', CANTEEN: 'المقصف', ACCOUNTANT: 'الشؤون المالية', SOCIAL_WORKER: 'أخصائي اجتماعي', PARENT: 'ولي أمر' },
@@ -772,6 +775,7 @@ export const ar: Dict = {
   },
   att: {
     period: (n) => `الحصة ${n}`,
+    lessonEnded: 'انتهت هذه الحصة. يُرجى حفظ كشف الحضور للانتقال إلى الحصة التالية.',
     saveN: (n) => `حفظ الكشف (${n})`, saved: 'محفوظ', savedToast: (n) => (n === 1 ? 'تم حفظ تغيير واحد' : `تم حفظ ${n} تغييرات`),
     countPresent: (n) => `${n} حاضر`, countLate: (n) => `${n} متأخر`, countAbsent: (n) => `${n} غائب`, countExcused: (n) => `${n} بعذر`,
     subStraps: 'مباشرة من الأساور الذكية، ويُحدَّث كل 15 ثانية. إن نسي الطالب سواره فاضغطوا «حاضر».',
