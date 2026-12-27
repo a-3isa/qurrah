@@ -19,8 +19,9 @@ function Headcount({ trip }: { trip: any }) {
   const rows: any[] = count.data?.rows ?? [];
 
   async function tap(r: any) {
-    if (r.backAt) return;
-    if (await act.run(() => post(`/trips/${trip.id}/headcount`, { studentId: r.studentId, leg: r.leftAt ? 'BACK' : 'LEFT' }))) await count.reload();
+    // A second tap on a child who is back is an undo: LEFT puts them on the bus again.
+    if (r.backAt && !window.confirm(t.act.notBackConfirm(lang === 'ar' && r.nameAr ? r.nameAr : r.name))) return;
+    if (await act.run(() => post(`/trips/${trip.id}/headcount`, { studentId: r.studentId, leg: r.leftAt && !r.backAt ? 'BACK' : 'LEFT' }))) await count.reload();
   }
 
   return (
@@ -34,7 +35,7 @@ function Headcount({ trip }: { trip: any }) {
       {rows.length ? (
         <div className="headcount">
           {rows.map((r) => (
-            <button key={r.studentId} type="button" className={`count-btn${r.backAt ? ' back' : r.leftAt ? ' left' : ''}`} disabled={act.busy || !!r.backAt} onClick={() => void tap(r)}>
+            <button key={r.studentId} type="button" className={`count-btn${r.backAt ? ' back' : r.leftAt ? ' left' : ''}`} disabled={act.busy} onClick={() => void tap(r)}>
               <b>{x(lang === 'ar' && r.nameAr ? r.nameAr : r.name)}</b>
               <span className="small">{r.class && x(r.class)}</span>
               <span>{r.backAt ? `✓ ${t.act.back}` : r.leftAt ? `● ${t.act.left}` : '○'}</span>
