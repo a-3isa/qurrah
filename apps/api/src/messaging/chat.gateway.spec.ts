@@ -60,3 +60,11 @@ describe('ChatGateway sign-in end', () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 });
+
+describe('ChatGateway.isOnline', () => {
+  it('counts a person as away when another server doesn’t answer', async () => {
+    const g = new ChatGateway({} as never, {} as never);
+    g.server = { in: () => ({ fetchSockets: async () => { throw new Error('timeout reached'); } }) } as never;
+    await expect(g.isOnline('u1')).resolves.toBe(false);
+  });
+});
