@@ -252,11 +252,17 @@ export class ReportCardsService {
       if (!(await this.access.teaches(user, schoolId, card.classId, dto.subjectId))) throw new ForbiddenException('You can only comment on subjects you teach.');
       const subject = await this.prisma.subject.findFirst({ where: { id: dto.subjectId, schoolId }, select: { id: true } });
       if (!subject) throw new NotFoundException('Subject not found.');
-      const subjects = { ...((card.subjectComments ?? {}) as Record<string, string>) };
+      const { subjectId } = dto;
       const text = clean(dto.comment);
-      if (text) subjects[dto.subjectId] = text;
-      else delete subjects[dto.subjectId];
-      await this.prisma.reportCard.update({ where: { id }, data: { subjectComments: subjects } });
+      // All subjects share one field: lock the card and read it again, so two teachers saving together both keep theirs.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "ReportCard" WHERE id = ${id} FOR UPDATE`;
+        const { subjectComments } = await tx.reportCard.findUniqueOrThrow({ where: { id }, select: { subjectComments: true } });
+        const subjects = { ...((subjectComments ?? {}) as Record<string, string>) };
+        if (text) subjects[subjectId] = text;
+        else delete subjects[subjectId];
+        await tx.reportCard.update({ where: { id }, data: { subjectComments: subjects } });
+      });
     }
     await this.audit.log(user, 'reportcard.comment', 'student', card.studentId, { reportCardId: id, field: dto.classTeacherComment !== undefined ? 'classTeacher' : dto.principalComment !== undefined ? 'principal' : 'subject' });
     return this.get(user, schoolId, id);
