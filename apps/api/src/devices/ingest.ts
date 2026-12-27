@@ -111,7 +111,8 @@ export class IngestService {
     if (latest.size) {
       const values = [...latest].map(([id, l]) => Prisma.sql`(${id}, ${l.seenAt}::timestamptz AT TIME ZONE 'UTC', ${l.battery ?? null}::int)`);
       await this.prisma.$executeRaw`
-        UPDATE "Strap" AS s SET "lastSeenAt" = GREATEST(s."lastSeenAt", v.seen), "battery" = COALESCE(v.battery, s."battery")
+        UPDATE "Strap" AS s SET "lastSeenAt" = GREATEST(s."lastSeenAt", v.seen),
+          "battery" = CASE WHEN v.seen < s."lastSeenAt" THEN COALESCE(s."battery", v.battery) ELSE COALESCE(v.battery, s."battery") END
         FROM (VALUES ${Prisma.join(values)}) AS v(id, seen, battery) WHERE s.id = v.id`;
     }
     if (gw.kind === GatewayKind.GATE && rows.length) await this.handleGate(gw, rows);

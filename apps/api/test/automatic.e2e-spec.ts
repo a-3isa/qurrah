@@ -340,11 +340,22 @@ describe('Automatic attendance (e2e)', () => {
     expect(await prisma.gatePresence.count({ where: { studentId: id, arrivedAt: { not: null } } })).toBe(1);
   });
 
-  it('never moves a band’s last sighting back when an old report arrives late', async () => {
-    const seen = async () => (await prisma.strap.findFirstOrThrow({ where: { studentId: ids.Salma } })).lastSeenAt!.getTime();
+  it('never moves a band’s last sighting or battery back when an old report arrives late', async () => {
+    const band = async () => {
+      const { lastSeenAt, battery } = await prisma.strap.findFirstOrThrow({ where: { studentId: ids.Salma } });
+      return { at: lastSeenAt!.getTime(), battery };
+    };
     const now = Date.now();
-    await send('R204', [{ mac: mac(5), rssi: -60, at: now }]).expect(200);
-    await send('R205', [{ mac: mac(5), rssi: -60, at: now - 20 * MIN }]).expect(200); // a reader that was offline
-    expect(await seen()).toBe(now);
+    await send('R204', [{ mac: mac(5), rssi: -60, at: now, battery: 90 }]).expect(200);
+    await send('R205', [{ mac: mac(5), rssi: -60, at: now - 20 * MIN, battery: 12 }]).expect(200); // a reader that was offline
+    expect(await band()).toEqual({ at: now, battery: 90 });
+    // A newer report still changes it, and one without a level keeps it.
+    await send('R204', [{ mac: mac(5), rssi: -60, at: now + 1000, battery: 89 }]).expect(200);
+    await send('R204', [{ mac: mac(5), rssi: -60, at: now + 2000 }]).expect(200);
+    expect(await band()).toEqual({ at: now + 2000, battery: 89 });
+    // With no level known yet, an old one is better than none.
+    await prisma.strap.updateMany({ where: { studentId: ids.Salma }, data: { battery: null } });
+    await send('R205', [{ mac: mac(5), rssi: -60, at: now - 10 * MIN, battery: 88 }]).expect(200);
+    expect(await band()).toEqual({ at: now + 2000, battery: 88 });
   });
 });
