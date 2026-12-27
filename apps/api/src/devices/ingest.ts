@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, HttpCode, Injectable, Logger, On
 import { AttendanceMode, Gateway, GatewayKind, Prisma } from '@prisma/client';
 import { plainToInstance, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, Min, validate, ValidateNested } from 'class-validator';
-import { timingSafeEqual } from 'crypto';
+import { randomUUID, timingSafeEqual } from 'crypto';
 import { connect, MqttClient } from 'mqtt';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications';
@@ -261,7 +261,8 @@ export class MqttBridge implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     const url = process.env.MQTT_URL;
     if (!url) return;
-    this.client = connect(url, { username: process.env.MQTT_USERNAME, password: process.env.MQTT_PASSWORD, clientId: `api-${process.pid}` });
+    // Two servers in containers can share a process number, and the broker drops the first of two clients with one name.
+    this.client = connect(url, { username: process.env.MQTT_USERNAME, password: process.env.MQTT_PASSWORD, clientId: `api-${randomUUID()}` });
     this.client.on('connect', () => {
       this.logger.log(`Connected to ${url}`);
       this.client!.subscribe('$share/api/gw/+/sightings', { qos: 1 });
