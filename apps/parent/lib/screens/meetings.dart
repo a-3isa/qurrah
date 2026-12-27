@@ -33,14 +33,9 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
     if (id == null) return;
     try {
       final m = await widget.api.meetings(id);
-      if (mounted) {
-        setState(() {
-          _meetings = m;
-          _error = null;
-        });
-      }
+      if (mounted && id == _childId) setState(() => _meetings = m);
     } catch (e) {
-      if (mounted) setState(() => _error = S.of(context).apiError(e));
+      if (mounted && id == _childId) setState(() => _error = S.of(context).apiError(e));
     }
   }
 
@@ -51,7 +46,8 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
       isScrollControlled: true,
       builder: (_) => _BookSheet(slot: slot),
     );
-    if (note == null) return;
+    if (note == null || !mounted) return;
+    setState(() => _error = _notice = null);
     try {
       await widget.api.bookMeeting(_childId!, slot['id'] as String, note: note);
       if (mounted) setState(() => _notice = s.meetingBooked);
@@ -62,6 +58,7 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
   }
 
   Future<void> _cancel(Map<String, dynamic> slot) async {
+    setState(() => _error = _notice = null);
     try {
       await widget.api.cancelMeeting(slot['id'] as String);
       if (mounted) setState(() => _notice = S.of(context).meetingCancelled);
@@ -93,7 +90,7 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
               setState(() {
                 _childId = id;
                 _meetings = null;
-                _notice = null;
+                _error = _notice = null;
               });
               _load();
             },

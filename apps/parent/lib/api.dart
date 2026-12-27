@@ -53,11 +53,20 @@ class Api {
     };
     final req = http.Request(method, uri)..headers.addAll(headers);
     if (body != null) req.body = jsonEncode(body);
-    return _decode(await http.Response.fromStream(await _client.send(req)));
+    return _decode(await _answer(req, const Duration(seconds: 20)));
   }
 
+  /// The whole answer, or a TimeoutException: on a weak signal a request can otherwise wait for ever.
+  Future<http.Response> _answer(http.BaseRequest req, Duration most) => _client.send(req).then(http.Response.fromStream).timeout(most);
+
   Future<dynamic> _decode(http.Response res) async {
-    final data = res.body.isEmpty ? null : jsonDecode(res.body);
+    dynamic data;
+    try {
+      data = res.body.isEmpty ? null : jsonDecode(res.body);
+    } on FormatException {
+      // An error page from the web server in front of the API isn't JSON: the status says enough.
+      if (res.statusCode < 400) rethrow;
+    }
     if (res.statusCode >= 400) {
       final msg = data is Map && data['message'] != null
           ? (data['message'] is List ? (data['message'] as List).join(' ') : data['message'].toString())
@@ -83,7 +92,7 @@ class Api {
       ..headers['authorization'] = 'Bearer $token'
       ..fields.addAll(fields);
     if (fileBytes != null) req.files.add(http.MultipartFile.fromBytes('file', fileBytes, filename: fileName ?? 'file'));
-    return _decode(await http.Response.fromStream(await _client.send(req)));
+    return _decode(await _answer(req, const Duration(minutes: 2)));
   }
 
   Future<void> _keep(Map<String, dynamic> res) async {
@@ -201,7 +210,7 @@ class Api {
   /// A file or image the school sent, or null when it can't be fetched.
   Future<Uint8List?> bytes(String path) async {
     try {
-      final res = await _client.get(Uri.parse('$apiUrl$path'), headers: {if (token != null) 'authorization': 'Bearer $token'});
+      final res = await _client.get(Uri.parse('$apiUrl$path'), headers: {if (token != null) 'authorization': 'Bearer $token'}).timeout(const Duration(minutes: 2));
       return res.statusCode == 200 && res.bodyBytes.isNotEmpty ? res.bodyBytes : null;
     } catch (_) {
       return null;

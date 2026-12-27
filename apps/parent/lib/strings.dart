@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'api.dart';
 import 'settings.dart';
 
 /// Every word the app shows, in English and Arabic: warm, courteous and reassuring,
@@ -47,6 +48,12 @@ class S {
     const enDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const arDays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
     return '${(isAr ? arDays : enDays)[d.weekday - 1]} ${dayMonth(date)}';
+  }
+
+  /// When a message was sent: the time today, otherwise the day and the time.
+  String sentAt(String iso) {
+    final day = dateCairo(iso), time = _ltr(timeCairo(iso));
+    return day == todayCairo() ? time : '${dayMonth(day)}${isAr ? '،' : ','} $time';
   }
 
   /// "1 October" / "1 أكتوبر".
@@ -262,6 +269,8 @@ class S {
   String get classTeacher => _('Class teacher', 'رائد الفصل');
   String get studentAffairs => _('Student Affairs', 'شؤون الطلبة');
   String get noContacts => _('There is nobody to write to yet. Please contact the school.', 'لا يوجد من يمكن مراسلته بعد. يُرجى التواصل مع المدرسة.');
+  String get cantReach => _('We couldn’t reach the school’s service. Please check your connection and try again.', 'تعذّر الاتصال بخدمة المدرسة. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.');
+  String get tryAgain => _('Try again', 'إعادة المحاولة');
   String officeHours(String from, String to) => _('Usually replies between $from and $to', 'الرد عادةً بين ${_ltr(from)} و${_ltr(to)}');
   String get typeMessage => _('Write a message', 'اكتبوا رسالة');
   String get send => _('Send', 'إرسال');

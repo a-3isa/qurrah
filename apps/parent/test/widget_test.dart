@@ -352,6 +352,15 @@ void main() {
     expect(S.ar.dayLine('2026-10-01'), 'الخميس 1 أكتوبر');
   });
 
+  test('a message from another day says which day', () {
+    clock = () => DateTime.utc(2026, 10, 4, 7);
+    addTearDown(() => clock = DateTime.now);
+    String plain(String s) => s.replaceAll(RegExp('[\u2066\u2069]'), '');
+    expect(plain(S.en.sentAt('2026-10-04T06:05:00.000Z')), '09:05');
+    expect(plain(S.en.sentAt('2026-10-03T06:05:00.000Z')), '3 October, 09:05');
+    expect(plain(S.ar.sentAt('2026-10-03T06:05:00.000Z')), '3 أكتوبر، 09:05');
+  });
+
   test('Cairo date and summer time', () {
     // 30 Sep 2026 22:30 UTC is already 1 Oct in Cairo (UTC+3 in summer).
     expect(todayCairo(DateTime.utc(2026, 9, 30, 22, 30)), '2026-10-01');
@@ -782,6 +791,78 @@ void main() {
       final post = log.where((l) => l.startsWith('POST /parent/children/s1/meetings/sl1/book')).single;
       expect(post, contains('"note":"About homework"'));
       expect(find.text('Your meeting is booked.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('meetings: a time that was just taken says so, and the message stays after the list reloads', (tester) async {
+      await openMessages(
+        tester,
+        school(
+          me_: messagingMe(),
+          more: {
+            '/parent/children/s1/meetings': {
+              'booked': [],
+              'teachers': [
+                {'teacher': {...hana, 'subjects': ['Math'], 'homeroom': false}, 'slots': [
+                  {'id': 'sl1', 'startsAt': '2026-10-04T11:00:00.000Z', 'endsAt': '2026-10-04T11:20:00.000Z', 'place': 'Room 204'},
+                ]},
+              ],
+            },
+            '/parent/children/s1/meetings/sl1/book': http.Response('{"message":"This time has just been taken. Please choose another."}', 400),
+          },
+        ),
+      );
+      await tester.tap(find.text('School'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Meetings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ActionChip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Book this time'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ErrorBox), findsOneWidget);
+      expect(find.text('Your meeting is booked.'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('meetings: a late answer for the first child never shows under the second', (tester) async {
+      final late = Completer<void>();
+      Map<String, Object> free(String place) => {
+            'booked': [
+              {'id': 'b', 'startsAt': '2026-10-04T11:00:00.000Z', 'endsAt': '2026-10-04T11:20:00.000Z', 'place': place},
+            ],
+            'teachers': [],
+          };
+      final inner = school(
+        me_: messagingMe(),
+        more: {
+          '/parent/children': [
+            {'id': 's1', 'firstName': 'Salma', 'lastName': 'Gamal', 'class': {'id': 'c1', 'name': '4-A'}},
+            {'id': 's2', 'firstName': 'Omar', 'lastName': 'Gamal', 'class': {'id': 'c2', 'name': '2-B'}},
+          ],
+          '/parent/children/s1/meetings': free('Room of Salma'),
+          '/parent/children/s2/meetings': free('Room of Omar'),
+        },
+      );
+      await openMessages(
+        tester,
+        MockClient((req) async {
+          if (req.url.path.endsWith('/s1/meetings')) await late.future;
+          return http.Response.fromStream(await inner.send(http.Request(req.method, req.url)..headers.addAll(req.headers)..bodyBytes = req.bodyBytes));
+        }),
+      );
+      await tester.tap(find.text('School'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Meetings'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1)); // still waiting, so it can't settle
+      await tester.tap(find.descendant(of: find.byType(ChildSwitch), matching: find.textContaining('Omar')).last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Room of Omar'), findsOneWidget);
+      late.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Room of Omar'), findsOneWidget);
+      expect(find.textContaining('Room of Salma'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -1827,5 +1908,61 @@ void main() {
     expect(S.en.notificationBody('poll.new', 'Open the app to answer.'), 'Open the app to answer.');
     expect(S.ar.notificationBody('meeting.cancelled', 'You can choose another time in the app.'), 'يمكنكم اختيار موعد آخر من التطبيق.');
     expect(S.ar.notificationBody('announcement.new', 'Dear parents'), S.ar.written('Dear parents'));
+  });
+
+  group('a weak connection', () {
+    Future<Api> api(MockClient client) async {
+      SharedPreferences.setMockInitialValues({'token': 't'});
+      return Api(await SharedPreferences.getInstance(), client);
+    }
+
+    test('an error page that isn’t JSON is a server error, not a broken answer', () async {
+      final a = await api(MockClient((_) async => http.Response('<html>502 Bad Gateway</html>', 502)));
+      await expectLater(a.get('/parent/children'), throwsA(isA<ApiException>().having((e) => e.status, 'status', 502)));
+    });
+
+    testWidgets('a request that is never answered gives up after 20 seconds, a file after two minutes', (tester) async {
+      final a = await api(MockClient((_) => Completer<http.Response>().future));
+      Object? asked, sent;
+      a.get('/parent/children').then((_) {}, onError: (Object e) {
+        asked = e;
+      });
+      a.upload('/parent/children/s1/excuses', {}).then((_) {}, onError: (Object e) {
+        sent = e;
+      });
+      await tester.pump(const Duration(seconds: 19));
+      expect(asked, isNull);
+      await tester.pump(const Duration(seconds: 2));
+      expect(asked, isA<TimeoutException>());
+      expect(sent, isNull);
+      await tester.pump(const Duration(seconds: 100));
+      expect(sent, isA<TimeoutException>());
+    });
+
+    for (final (name, broken) in [('no connection', null), ('a server error', http.Response('{"message":"x"}', 500))]) {
+      testWidgets('opening the app with $name offers another try, and keeps the parent signed in', (tester) async {
+        final inner = school();
+        var down = true;
+        final client = MockClient((req) async {
+          if (down && req.url.path.endsWith('/auth/me')) return broken ?? (throw http.ClientException('no route'));
+          return http.Response.fromStream(await inner.send(http.Request(req.method, req.url)..headers.addAll(req.headers)..bodyBytes = req.bodyBytes));
+        });
+        await start(tester, {'lang': 'en', 'token': 't'}, client);
+        expect(find.text('Sign in'), findsNothing);
+        expect(find.textContaining('We couldn’t reach the school’s service.'), findsOneWidget);
+        down = false;
+        await tester.tap(find.text('Try again'));
+        await tester.pumpAndSettle();
+        expect(find.text('Try again'), findsNothing);
+        expect(find.textContaining('Salma'), findsWidgets);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    testWidgets('a sign-in the server refuses still goes to the sign-in screen', (tester) async {
+      await start(tester, {'lang': 'en', 'token': 't'}, MockClient((_) async => http.Response('{"message":"Sign in first."}', 401)));
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Sign in'), findsWidgets);
+    });
   });
 }

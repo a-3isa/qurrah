@@ -37,7 +37,13 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch (e) {
+    // A proxy's error page is HTML: the status says enough. A good reply that isn't JSON is still a fault.
+    if (res.ok) throw e;
+  }
   if (!res.ok) {
     const msg = Array.isArray(data?.message) ? data.message.join(' ') : data?.message ?? `Request failed (${res.status}).`;
     if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth/login')) {
