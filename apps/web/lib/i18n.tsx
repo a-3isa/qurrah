@@ -138,7 +138,7 @@ const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
       ['A subject with this name already exists.', 'توجد مادة بهذا الاسم بالفعل.'],
       ['This class has attendance or marks, so it can’t be deleted.', 'لهذا الفصل سجلات حضور أو درجات، لذا لا يمكن حذفه.'],
       ['This period has attendance, so it can’t be deleted.', 'لهذه الحصة سجلات حضور، لذا لا يمكن حذفها.'],
-      ['This school year has marks or report cards, so it can’t be deleted.', 'لهذا العام الدراسي درجات أو شهادات، لذا لا يمكن حذفه.'],
+      ['This school year has marks, report cards or clubs, so it can’t be deleted.', 'لهذا العام الدراسي درجات أو شهادات أو أندية، لذا لا يمكن حذفه.'],
       ['This subject is in the timetable or has marks, so it can’t be deleted.', 'هذه المادة مستخدمة في الجدول الدراسي أو لها درجات، ولذلك لا يمكن حذفها.'],
       ['This subject isn’t one of this class’s subjects. Add it to the year group’s subjects first.', 'هذه المادة ليست من مواد هذا الفصل. أضيفوها إلى مواد الصف الدراسي أولًا.'],
       ['Choose the teacher of this subject in this class.', 'اختاروا معلم هذه المادة في هذا الفصل.'],
