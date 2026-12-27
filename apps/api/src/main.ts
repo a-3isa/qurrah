@@ -29,6 +29,8 @@ export function productionProblems(env: NodeJS.ProcessEnv): string[] {
   const problems: string[] = [];
   if (!env.JWT_SECRET || env.JWT_SECRET.length < 32) problems.push('Set JWT_SECRET to a random value of at least 32 characters before running in production.');
   if (env.MQTT_URL && !env.MQTT_HOOK_SECRET) problems.push('Set MQTT_HOOK_SECRET so the broker’s login checks can be trusted before running in production with MQTT_URL.');
+  if (!env.SMTP_URL) problems.push('Set SMTP_URL so sign-up and password codes can be emailed before running in production.');
+  if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_ID) problems.push('Set WHATSAPP_TOKEN and WHATSAPP_PHONE_ID so mobile codes can be sent before running in production.');
   return problems;
 }
 

@@ -16,8 +16,8 @@ Set these in the server's environment (or `apps/api/.env`). Names are the same a
 | `MQTT_HOOK_SECRET` | A random value. Put the same value in the broker's HTTP authentication and authorisation sources as the header `x-hook-secret` (see `firmware/gateway/README.md`). | In production the API refuses the broker's checks, so no reader can connect. |
 | `CHAT_ADAPTER` | `postgres` as soon as more than one API server runs, so a chat message reaches a phone connected to any of them. | Live chat only reaches phones connected to the same server. |
 | `FIREBASE_SERVICE_ACCOUNT` | The path to the service account key file, or the JSON itself. See `docs/PUSH.md`. | No push notifications; the app's list still works. |
-| `SMTP_URL`, `EMAIL_FROM` | An email account to send from. | Sign-up and password codes are only written in the server log. |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_OTP_TEMPLATE` | A WhatsApp Business account with an approved code template. | Mobile codes are only written in the server log. |
+| `SMTP_URL`, `EMAIL_FROM` | An email account to send from. | The API refuses to start in production without `SMTP_URL`. |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_OTP_TEMPLATE` | A WhatsApp Business account with an approved code template. | The API refuses to start in production without the first two. |
 | `JOBS_HEARTBEAT_URL` | The ping address of a check at a heartbeat monitor (see Monitoring below). | Nobody is told if the minute jobs stop or a step fails, such as the 08:15 absence messages. |
 
 Run the API behind HTTPS only, and set `TRUST_PROXY=1` when a proxy (nginx, a load balancer) stands in front, so wrong passwords are counted per real caller and not per proxy. More than one API server is fine: wrong passwords are counted in the database, `CHAT_ADAPTER=postgres` shares live chat, and only one server at a time runs the minute jobs (it holds a lease in the `JobLease` table and hands it over at once when it shuts down, or within 2 minutes if it crashes).

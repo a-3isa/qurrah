@@ -153,6 +153,15 @@ describe('Parents sign up in the app (e2e)', () => {
     await admin.post('/api/auth/phone', { phone: '+201600000124' }).expect(403); // parents only
   });
 
+  it('stops texting new numbers after five changes asked for by one parent', async () => {
+    await admin.post('/api/students', { ...(await kid(admin)), code: 'S11', firstName: 'Taha', lastName: 'Change', parent: { relation: 'GUARDIAN', name: 'Changer', email: 'changer@x.eg', password: 'parent-pass' } }).expect(201);
+    const parent = await login(app, 'changer@x.eg', 'parent-pass');
+    for (let i = 1; i <= 5; i++) await parent.post('/api/auth/phone', { phone: `+20160000300${i}` }).expect(201);
+    const sixth = await parent.post('/api/auth/phone', { phone: '+201600003006' }).expect(429);
+    expect(sixth.body.message).toBe('Too many codes. Try again in an hour.');
+    expect(whatsappCode('+201600003006')).toBeUndefined();
+  });
+
   it('resets a forgotten password with an emailed code', async () => {
     await http().post('/api/auth/password/forgot').send({ email: 'heba@x.eg' }).expect(201);
     const code = emailCode('heba@x.eg')!;
