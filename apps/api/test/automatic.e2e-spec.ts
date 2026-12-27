@@ -323,6 +323,9 @@ describe('Automatic attendance (e2e)', () => {
 
   it('validates detection rules', async () => {
     await admin.put('/api/devices/rules', { rules: { room: { presentShare: 2 } } }).expect(400);
+    for (const rules of [{ leftAfterMinutes: 0 }, { gatewayOfflineMinutes: 0 }, { lowBattery: 101 }, { leftAfterMinutes: 'ten' }, { room: { lateAfterMinutes: '5' } }]) {
+      await admin.put('/api/devices/rules', { rules }).expect(400);
+    }
     const res = await admin.put('/api/devices/rules', { rules: { room: { presentShare: 0.8 } } }).expect(200);
     expect(res.body.room.presentShare).toBe(0.8);
   });
