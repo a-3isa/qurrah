@@ -146,7 +146,7 @@ export default function TimetablePage() {
                           <span>{e.room.name}</span>
                           {!isTeacher && e.teacher && <span>{staff(e.teacher)}</span>}
                           {isAdmin && (
-                            <button type="button" className="icon-btn" aria-label={t.tt.remove} title={t.tt.remove} onClick={async () => { if (await act.run(() => del(`/timetable/${e.id}`))) await reloadAll(); }}>✕</button>
+                            <button type="button" className="icon-btn" aria-label={t.tt.remove} title={t.tt.remove} onClick={async () => { if (window.confirm(t.common.removeConfirm) && await act.run(() => del(`/timetable/${e.id}`))) await reloadAll(); }}>✕</button>
                           )}
                         </div>
                       ) : isAdmin && picking === key ? (

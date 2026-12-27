@@ -78,6 +78,7 @@ export default function SetupPage() {
     }
   };
   const remove = (path: string, reload: () => Promise<void>) => async () => {
+    if (!window.confirm(t.common.removeConfirm)) return;
     if (await act.run(() => del(path))) await reload();
   };
   const kind = (k: string) => t.setup.roomKinds[k as keyof Dict['setup']['roomKinds']] ?? k;
