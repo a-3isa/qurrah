@@ -31,7 +31,7 @@ export interface ModuleDefinition {
 }
 
 export const MODULES: Record<ModuleKey, ModuleDefinition> = {
-  core: { key: 'core', name: 'Core', available: true, requires: [], features: { excelImport: true } },
+  core: { key: 'core', name: 'Core', available: true, requires: [], features: {} },
   attendance: {
     key: 'attendance',
     name: 'Attendance',

@@ -224,6 +224,17 @@ describe('Automatic attendance (e2e)', () => {
     expect(await toldLeft('admin@auto.eg')).toBe(1);
   });
 
+  it('tells only the school when messages about leaving early are switched off', async () => {
+    const early = (on: boolean) => admin.patch('/api/modules/attendance/features', { features: { leaveEarlyAlerts: on } }).expect(200);
+    await salmaLeavesAgain();
+    await early(false);
+    await app.get(AttendanceEvaluator).tick(new Date(end.getTime() + 5 * MIN));
+    expect(await toldLeft('p201200000002@test.eg')).toBe(0);
+    expect(await toldLeft('admin@auto.eg')).toBe(1);
+    expect(await prisma.attendanceException.count({ where: { studentId: ids.Salma, type: 'LEFT_EARLY' } })).toBe(1);
+    await early(true);
+  });
+
   it('flags low strap batteries once', async () => {
     await send('R204', [{ mac: mac(0), rssi: -60, battery: 12 }]).expect(200);
     const evaluator = app.get(AttendanceEvaluator);
