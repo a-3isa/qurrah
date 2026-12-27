@@ -3,8 +3,11 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { Client, login, ownerClient, queriesDuring, startApp, kid, PNG } from './helpers';
 import { AttendanceService } from '../src/attendance/attendance.service';
+import { AuditService } from '../src/audit/audit';
+import { AuthUser } from '../src/auth/auth.decorators';
 import { NotificationsService } from '../src/notifications/notifications';
 import { ExcusesService, ALERT_AFTER_MINUTES } from '../src/excuses/excuses';
+import { PrismaService } from '../src/prisma/prisma.service';
 
 const shift = (d: string, days: number) => new Date(Date.parse(`${d}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 const MIN = 60_000;
@@ -368,6 +371,22 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
       const again = await parent.post(`/api/parent/children/${id}/absence-check`, { date: today, knows: false }).expect(201);
       expect(again.body).toEqual({ answer: 'DOESNT_KNOW', alerted: true });
       expect(await urgent('Judy Test')).toBe(1);
+    });
+
+    it('answers “No” over a single database connection, so many parents at once can’t block each other', async () => {
+      const { id, parentId } = await child('X22', 'Yara');
+      await mark(id, 'ABSENT');
+      await svc().sendAbsenceNotices();
+      const url = new URL(process.env.DATABASE_URL!);
+      url.searchParams.set('connection_limit', '1');
+      const one = new PrismaClient({ datasourceUrl: url.toString() }) as unknown as PrismaService;
+      try {
+        const service = new ExcusesService(one, app.get(AuditService), app.get(NotificationsService));
+        const answer = await service.answerCheck({ id: parentId } as AuthUser, id, { date: today, knows: false });
+        expect(answer).toEqual({ answer: 'DOESNT_KNOW', alerted: true });
+      } finally {
+        await one.$disconnect();
+      }
     });
   });
 });

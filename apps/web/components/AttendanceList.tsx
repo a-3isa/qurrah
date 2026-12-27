@@ -31,10 +31,6 @@ export function AttendanceList({ classId, periodId, date, crumb, onUnsaved }: { 
   const canNote = has(me, 'behavior') && ['SCHOOL_ADMIN', 'TEACHER', 'SOCIAL_WORKER'].includes(me.role);
   const [noting, setNoting] = useState<{ id: string; name: string } | null>(null);
   const [chosen, setChosen] = useState<Record<string, Status>>({});
-  const unsaved = Object.keys(chosen).length > 0;
-  useUnsaved(unsaved, t.common.leaveUnsaved);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => onUnsaved?.(unsaved), [unsaved]);
   /** The row order shown last; kept once the teacher has tapped anyone, so nothing jumps under their finger. */
   const order = useRef<string[]>([]);
   const touchedOnce = useRef(false);
@@ -59,6 +55,11 @@ export function AttendanceList({ classId, periodId, date, crumb, onUnsaved }: { 
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster.data, chosen, live]);
+  // Only taps that Save would send: one that was undone leaves nothing to save.
+  const unsaved = toSave.some((s: any) => chosen[s.id] !== undefined);
+  useUnsaved(unsaved, t.common.leaveUnsaved);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onUnsaved?.(unsaved), [unsaved]);
 
   /** With straps a manual mark needs a reason; nobody has to pick one. Stored as written. */
   const reasonFor = (s: any, status: Status) => {

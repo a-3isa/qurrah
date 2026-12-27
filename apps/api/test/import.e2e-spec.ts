@@ -115,6 +115,14 @@ describe('Excel import (e2e)', () => {
     expect(await prisma.student.findFirstOrThrow({ where: { code: '1005', school: { name: 'Import School' } } })).toEqual(expect.objectContaining({ firstName: 'Malak', lastName: 'Hassan' }));
   });
 
+  it('reads a link whose text is formatted, in the heading and in a row', async () => {
+    const link = (a: string, b: string) => ({ text: { richText: [{ text: a }, { font: { bold: true }, text: b }] }, hyperlink: 'mailto:salma@example.com' });
+    const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', link('Mother ', 'email')];
+    const res = await upload(await sheet([['1006', 'Salma', 'Nabil', '4-A', 'Hoda', link('salma', '@example.com')]], header as string[]), false);
+    expect(res.body).toEqual(expect.objectContaining({ imported: true, create: 1, parents: 1 }));
+    expect(await prisma.user.count({ where: { email: 'salma@example.com' } })).toBe(1);
+  });
+
   it('finds parents’ clashing mobiles and emails in the preview, before anything is written', async () => {
     const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile'];
     const file = await sheet([

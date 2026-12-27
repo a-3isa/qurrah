@@ -1,6 +1,5 @@
-import { AttendanceSource, AttendanceStatus } from '@prisma/client';
+import { AttendanceSource, AttendanceStatus, Prisma } from '@prisma/client';
 import { dbDate, isoDate } from '../common/dates';
-import { PrismaService } from '../prisma/prisma.service';
 
 export const atSchoolKey = (studentId: string, date: Date) => `${studentId}|${isoDate(date)}`;
 
@@ -8,9 +7,10 @@ export const atSchoolKey = (studentId: string, date: Date) => `${studentId}|${is
  * When each child was first known to be at school that day. A child missing from the map is not
  * known to be there. They are at school if they came through a gate, have a lesson marked Present
  * or Late, or were heard in their lesson's room during a lesson the readers decided. A teacher's
- * manual Absent overrides only the last of these.
+ * manual Absent overrides only the last of these. Inside a transaction, pass its client: a second
+ * connection would leave many parents answering at once waiting for each other.
  */
-export async function atSchool(prisma: PrismaService, pairs: { studentId: string; date: Date }[]): Promise<Map<string, Date>> {
+export async function atSchool(prisma: Prisma.TransactionClient, pairs: { studentId: string; date: Date }[]): Promise<Map<string, Date>> {
   const seen = new Map<string, Date>();
   const byDay = new Map<string, string[]>();
   for (const p of pairs) {

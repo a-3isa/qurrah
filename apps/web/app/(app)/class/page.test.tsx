@@ -32,7 +32,7 @@ vi.mock('@/lib/api', async (orig) => ({
   },
 }));
 
-const mark = (name: string) => within(screen.getByRole('radiogroup', { name })).getByRole('radio', { name: new RegExp(en.status.ABSENT) });
+const mark = (name: string, status: 'ABSENT' | 'PRESENT' = 'ABSENT') => within(screen.getByRole('radiogroup', { name })).getByRole('radio', { name: new RegExp(en.status[status]) });
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const minute = () => act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
 async function open(tap = true) {
@@ -83,5 +83,16 @@ it('moves on by itself when nothing was tapped', async () => {
   await open(false);
   now = { classId: 'c2', periodId: 'p2' };
   await minute();
+  await waitFor(() => expect(heading()).toContain('4-B'));
+});
+
+it('moves on when a tap on a saved register was undone, as there is nothing to save', async () => {
+  saved = { 'c1-Ali': 'PRESENT', 'c1-Layla': 'PRESENT' };
+  await open(false);
+  fireEvent.click(mark('Ali'));
+  now = { classId: 'c2', periodId: 'p2' };
+  await minute();
+  expect(heading()).toContain('4-A'); // a real change is still kept
+  fireEvent.click(mark('Ali', 'PRESENT'));
   await waitFor(() => expect(heading()).toContain('4-B'));
 });
