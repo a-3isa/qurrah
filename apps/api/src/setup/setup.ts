@@ -313,12 +313,14 @@ export class SchoolController {
   @Roles(Role.SCHOOL_ADMIN)
   @Delete('years/:id')
   async removeYear(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string) {
-    // Deleting a year deletes its marks and report cards with it, so one that has any stays.
-    const [assessments, cards] = await Promise.all([
+    // Deleting a year deletes its marks, report cards and clubs with it, so one that has any stays.
+    const [assessments, cards, clubs] = await Promise.all([
       this.prisma.assessment.count({ where: { yearId: id, schoolId } }),
       this.prisma.reportCard.count({ where: { yearId: id, schoolId } }),
+      // A club can only be archived, never deleted, so an archived one nobody joined doesn't count.
+      this.prisma.activity.count({ where: { yearId: id, schoolId, OR: [{ archivedAt: null }, { enrolments: { some: {} } }] } }),
     ]);
-    if (assessments || cards) throw new BadRequestException('This school year has marks or report cards, so it can’t be deleted.');
+    if (assessments || cards || clubs) throw new BadRequestException('This school year has marks, report cards or clubs, so it can’t be deleted.');
     const { count } = await this.prisma.academicYear.deleteMany({ where: { id, schoolId } });
     if (!count) throw new NotFoundException('School year not found.');
     await this.audit.log(user, 'year.delete', 'school', schoolId, { id });
