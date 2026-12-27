@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Injectable, NotFoundException, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Injectable, NotFoundException, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AnnouncementPriority, Prisma, Role } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -166,8 +166,17 @@ export class AnnouncementsService {
 
   /** Student Affairs only: written and sent in one go, to every parent. */
   async emergency(user: AuthUser, schoolId: string, dto: EmergencyDto, now = new Date()) {
+    const title = dto.title.trim();
+    const body = dto.body.trim();
+    // Pressed again after a lost reply: every parent already has it.
+    // shortcut: two sends in the same instant both pass; the button is disabled while sending. Use a lock if that ever happens.
+    const repeat = await this.prisma.announcement.findFirst({
+      where: { schoolId, priority: AnnouncementPriority.EMERGENCY, title, body, sentAt: { gte: new Date(now.getTime() - 5 * 60_000) } },
+      select: { id: true },
+    });
+    if (repeat) throw new ConflictException('This emergency message was already sent to every parent a moment ago. To send another, please change the wording.');
     const a = await this.prisma.announcement.create({
-      data: { schoolId, title: dto.title.trim(), body: dto.body.trim(), audience: asJson({ kind: 'SCHOOL', ids: [] }), priority: AnnouncementPriority.EMERGENCY, authorId: user.id },
+      data: { schoolId, title, body, audience: asJson({ kind: 'SCHOOL', ids: [] }), priority: AnnouncementPriority.EMERGENCY, authorId: user.id },
       select: view,
     });
     try {
@@ -183,29 +192,30 @@ export class AnnouncementsService {
   private async dispatch(user: AuthUser, schoolId: string, a: Row, now: Date) {
     const reach = await this.audiences.reach(schoolId, audienceOf(a));
     if (!reach.parentIds.length) throw new BadRequestException('There are no parents to send this to yet.');
+    const emergency = a.priority === AnnouncementPriority.EMERGENCY;
+    const kids = new Map<string, string[]>();
+    for (const p of reach.pairs) kids.set(p.parentId, [...(kids.get(p.parentId) ?? []), p.studentId]);
+    // Marked as sent together with the parents' messages: a failure in between leaves it unsent, to be sent again.
     await this.prisma.$transaction(async (tx) => {
       // Claimed first, so two quick presses of "Send" can't send it twice.
       const { count } = await tx.announcement.updateMany({ where: { id: a.id, schoolId, sentAt: null }, data: { sentAt: now, recipients: reach.parentIds.length } });
       if (!count) throw new BadRequestException('This announcement has already been sent.');
       await tx.announcementRead.createMany({ data: reach.parentIds.map((userId) => ({ announcementId: a.id, userId })), skipDuplicates: true });
+      await this.notifications.notify(
+        reach.parentIds.map((userId) => {
+          const mine = kids.get(userId) ?? [];
+          return {
+            schoolId, userId,
+            type: emergency ? 'announcement.emergency' : 'announcement.new',
+            title: emergency ? `Urgent from the school: ${a.title}` : `New from the school: ${a.title}`,
+            body: excerpt(a.body),
+            // One child in the audience: say which, so the app can speak of them by name.
+            data: { announcementId: a.id, title: a.title, ...(audienceOf(a).kind !== 'SCHOOL' && mine.length === 1 ? { studentId: mine[0] } : {}) },
+          };
+        }),
+        tx,
+      );
     });
-
-    const emergency = a.priority === AnnouncementPriority.EMERGENCY;
-    const kids = new Map<string, string[]>();
-    for (const p of reach.pairs) kids.set(p.parentId, [...(kids.get(p.parentId) ?? []), p.studentId]);
-    await this.notifications.notify(
-      reach.parentIds.map((userId) => {
-        const mine = kids.get(userId) ?? [];
-        return {
-          schoolId, userId,
-          type: emergency ? 'announcement.emergency' : 'announcement.new',
-          title: emergency ? `Urgent from the school: ${a.title}` : `New from the school: ${a.title}`,
-          body: excerpt(a.body),
-          // One child in the audience: say which, so the app can speak of them by name.
-          data: { announcementId: a.id, title: a.title, ...(audienceOf(a).kind !== 'SCHOOL' && mine.length === 1 ? { studentId: mine[0] } : {}) },
-        };
-      }),
-    );
     await this.audit.log(user, emergency ? 'announcement.emergency' : 'announcement.send', 'announcement', a.id, { recipients: reach.parentIds.length, audience: audienceOf(a).kind });
   }
 

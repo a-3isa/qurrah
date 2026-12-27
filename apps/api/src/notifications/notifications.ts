@@ -23,6 +23,9 @@ export class RegisterDeviceDto {
 
 /** A phone keeps at most this many registrations per parent; the least recently seen go first. */
 export const MAX_DEVICES = 10;
+/** What the sender needs with each notification: who it is for, their phones and their school's name. */
+const withPhones = { user: { select: { role: true, deviceTokens: true, school: { select: { name: true, nameAr: true } } } } } satisfies Prisma.NotificationInclude;
+type Waiting = Prisma.NotificationGetPayload<{ include: typeof withPhones }>;
 /** A notification that still can't be delivered after this long is let go. */
 const GIVE_UP_AFTER_MS = 24 * 3600_000;
 
@@ -39,9 +42,10 @@ export class NotificationsService {
     private readonly push: PushSender,
   ) {}
 
-  async notify(items: NewNotification[]) {
+  /** Pass `db` to write them in the caller's transaction, so what they report and the message are saved together or not at all. */
+  async notify(items: NewNotification[], db: Prisma.TransactionClient = this.prisma) {
     if (!items.length) return 0;
-    const { count } = await this.prisma.notification.createMany({ data: items });
+    const { count } = await db.notification.createMany({ data: items });
     return count;
   }
 
@@ -51,21 +55,35 @@ export class NotificationsService {
    * sent and logs them. A notification that couldn't be delivered because the
    * network failed stays unsent and is tried again; one for a phone that no
    * longer has the app is dropped along with that phone's registration.
+   * One run goes through everything waiting, `limit` at a time.
    */
   async flush(limit = 500, now = new Date()) {
     await this.prisma.notification.updateMany({ where: { sentAt: null, createdAt: { lt: new Date(now.getTime() - GIVE_UP_AFTER_MS) } }, data: { sentAt: now } });
-    const pending = await this.prisma.notification.findMany({
-      where: { sentAt: null },
-      take: limit,
-      orderBy: { createdAt: 'asc' },
-      include: { user: { select: { role: true, deviceTokens: true, school: { select: { name: true, nameAr: true } } } } },
-    });
-    if (!pending.length) return 0;
+    let sent = 0;
+    let last: Waiting | undefined;
+    for (;;) {
+      const batch: Waiting[] = await this.prisma.notification.findMany({
+        // Past the last one tried, so the ones that keep failing don't hold up those behind them.
+        where: { sentAt: null, ...(last ? { OR: [{ createdAt: { gt: last.createdAt } }, { createdAt: last.createdAt, id: { gt: last.id } }] } : {}) },
+        take: limit,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        include: withPhones,
+      });
+      if (!batch.length) return sent;
+      const { count, reached } = await this.deliver(batch, now);
+      sent += count;
+      if (!reached || batch.length < limit) return sent;
+      last = batch[batch.length - 1];
+    }
+  }
+
+  /** Sends one batch. `reached` is false when Firebase couldn't be reached: the next ones would fail too. */
+  private async deliver(pending: Waiting[], now: Date): Promise<{ count: number; reached: boolean }> {
 
     if (!this.push.enabled) {
       for (const n of pending) this.logger.debug(`push → ${n.userId}: ${n.title} — ${n.body}`);
       await this.prisma.notification.updateMany({ where: { id: { in: pending.map((n) => n.id) } }, data: { sentAt: now } });
-      return pending.length;
+      return { count: pending.length, reached: true };
     }
 
     // The child each one is about, for the name and for Arabic that agrees with their gender.
@@ -97,19 +115,20 @@ export class NotificationsService {
     }
 
     let outcomes: Awaited<ReturnType<PushSender['send']>> = [];
+    let reached = true;
     try {
       outcomes = await this.push.send(messages);
     } catch (e) {
       // Firebase couldn't be reached: leave them unsent and try again on the next round.
       this.logger.error(`push failed, will retry: ${(e as Error).message}`);
-      outcomes = [];
+      reached = false;
       messages.length = 0;
     }
 
-    const byToken = new Map(outcomes.map((o) => [o.token, o]));
     const delivered = new Set(settled);
     for (const n of pending) {
-      const mine = messages.filter((m) => m.notificationId === n.id).map((m) => byToken.get(m.token));
+      // Results come back in the order sent. One phone can have several messages here, so its token doesn't tell them apart.
+      const mine = messages.flatMap((m, i) => (m.notificationId === n.id ? [outcomes[i]] : []));
       if (!mine.length) continue;
       // Done when it reached a phone, or every phone that failed is gone for good.
       if (mine.some((o) => o?.ok) || mine.every((o) => o?.invalid)) delivered.add(n.id);
@@ -117,7 +136,7 @@ export class NotificationsService {
     const gone = outcomes.filter((o) => o.invalid).map((o) => o.token);
     if (gone.length) await this.prisma.deviceToken.deleteMany({ where: { token: { in: gone } } });
     if (delivered.size) await this.prisma.notification.updateMany({ where: { id: { in: [...delivered] } }, data: { sentAt: now } });
-    return delivered.size;
+    return { count: delivered.size, reached };
   }
 
   list(userId: string) {

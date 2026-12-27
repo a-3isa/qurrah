@@ -7,6 +7,7 @@ import { Client, client, kid, login, ownerClient, PNG, queriesDuring, startApp }
 import { EmailService } from '../src/auth/email';
 import { localParts } from '../src/common/time';
 import { MeetingsService } from '../src/messaging/meetings';
+import { NotificationsService } from '../src/notifications/notifications';
 
 const DAY = 86400_000;
 const future = (days = 1) => new Date(Date.now() + days * DAY).toISOString();
@@ -197,6 +198,27 @@ describe('Messaging (e2e)', () => {
       expect((await admin.get('/api/announcements?priority=EMERGENCY').expect(200)).body[0]).toEqual(expect.objectContaining({ acknowledgedCount: 1 }));
       // A routine announcement doesn't need confirming.
       await p1.post(`/api/parent/announcements/${id.announcement}/acknowledge`).expect(400);
+    });
+
+    it('is not sent twice when the same message is pressed again, but a changed one is', async () => {
+      const again = await admin.post('/api/announcements/emergency', { title: ' Early closing ', body: 'The school closes at 11:00 today.' }).expect(409);
+      expect(again.body.message).toBe('This emergency message was already sent to every parent a moment ago. To send another, please change the wording.');
+      expect(await notes(id.p1, 'announcement.emergency')).toHaveLength(1);
+      const changed = (await admin.post('/api/announcements/emergency', { title: 'Early closing', body: 'The school now closes at 10:30 today.' }).expect(201)).body;
+      expect(await notes(id.p1, 'announcement.emergency')).toHaveLength(2);
+      await p1.post(`/api/parent/announcements/${changed.id}/acknowledge`).expect(201);
+    });
+
+    it('can be sent again when the database failed before any parent was told', async () => {
+      const before = (await notes(id.p1, 'announcement.emergency')).length;
+      const message = { title: 'Heavy rain', body: 'Please collect your child at 12:00.' };
+      const down = jest.spyOn(app.get(NotificationsService), 'notify').mockRejectedValueOnce(new Error('database down'));
+      await admin.post('/api/announcements/emergency', message).expect(500);
+      down.mockRestore();
+      const sent = (await admin.post('/api/announcements/emergency', message).expect(201)).body;
+      expect(await notes(id.p1, 'announcement.emergency')).toHaveLength(before + 1);
+      expect(await prisma.announcement.count({ where: { schoolId, title: message.title } })).toBe(1);
+      await p1.post(`/api/parent/announcements/${sent.id}/acknowledge`).expect(201);
     });
   });
 

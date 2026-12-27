@@ -115,8 +115,8 @@ export class AttendanceEvaluator {
     await this.checkBatteries(school, rules, date);
   }
 
-  private raise(data: ExceptionData) {
-    return this.prisma.attendanceException.createMany({ data: [data], skipDuplicates: true });
+  private raise(data: ExceptionData, db: Prisma.TransactionClient = this.prisma) {
+    return db.attendanceException.createMany({ data: [data], skipDuplicates: true });
   }
 
   /** When each of these readers was silent between two times, and in which minutes its readings say otherwise. */
@@ -386,26 +386,29 @@ export class AttendanceEvaluator {
     for (const c of candidates) {
       const lastSeen = c.student.strap?.lastSeenAt;
       if (lastSeen && lastSeen.getTime() > c.lastGateAt!.getTime() + 30_000) continue; // still around
-      await this.prisma.gatePresence.update({ where: { studentId_date: { studentId: c.studentId, date: day } }, data: { leftAt: c.lastGateAt } });
       const at = localParts(c.lastGateAt!, school.timezone).time;
       const name = c.student.firstName;
-      await this.raise({
-        schoolId: school.id, type: ExceptionType.LEFT_EARLY, date: day, studentId: c.studentId,
-        message: staffText.wentOut(`${name} ${c.student.lastName}`, at),
-        dedupeKey: `LEFT_EARLY:${c.studentId}:${date}`,
+      // Marked, followed up and told together: a failure in between leaves none of it, and the next minute tries again.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.gatePresence.update({ where: { studentId_date: { studentId: c.studentId, date: day } }, data: { leftAt: c.lastGateAt } });
+        await this.raise({
+          schoolId: school.id, type: ExceptionType.LEFT_EARLY, date: day, studentId: c.studentId,
+          message: staffText.wentOut(`${name} ${c.student.lastName}`, at),
+          dedupeKey: `LEFT_EARLY:${c.studentId}:${date}`,
+        }, tx);
+        await this.notifications.notify([
+          ...c.student.guardians.map((g) => ({
+            schoolId: school.id, userId: g.userId, type: 'attendance.left',
+            title: `${name} left school early`, body: `${name} left through the school gate at ${at}. The school has been informed.`,
+            data: { studentId: c.studentId, date, time: at },
+          })),
+          ...admins.map((a) => ({
+            schoolId: school.id, userId: a.id, type: 'attendance.left',
+            title: `${name} ${c.student.lastName} left early`, body: `Went out through the gate at ${at} without a dismissal.`,
+            data: { studentId: c.studentId, date, time: at },
+          })),
+        ], tx);
       });
-      await this.notifications.notify([
-        ...c.student.guardians.map((g) => ({
-          schoolId: school.id, userId: g.userId, type: 'attendance.left',
-          title: `${name} left school early`, body: `${name} left through the school gate at ${at}. The school has been informed.`,
-          data: { studentId: c.studentId, date, time: at },
-        })),
-        ...admins.map((a) => ({
-          schoolId: school.id, userId: a.id, type: 'attendance.left',
-          title: `${name} ${c.student.lastName} left early`, body: `Went out through the gate at ${at} without a dismissal.`,
-          data: { studentId: c.studentId, date, time: at },
-        })),
-      ]);
     }
   }
 

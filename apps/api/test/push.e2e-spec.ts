@@ -9,13 +9,13 @@ class FakeSender extends PushSender {
   enabled = true;
   sent: PushMessage[] = [];
   /** What happens to a token: delivered by default. */
-  answer: (token: string) => 'ok' | 'gone' | 'failed' = () => 'ok';
+  answer: (token: string, message: PushMessage) => 'ok' | 'gone' | 'failed' = () => 'ok';
   failWith: Error | null = null;
   async send(messages: PushMessage[]): Promise<PushOutcome[]> {
     if (this.failWith) throw this.failWith;
     this.sent.push(...messages);
     return messages.map((m) => {
-      const a = this.answer(m.token);
+      const a = this.answer(m.token, m);
       return { token: m.token, ok: a === 'ok', invalid: a === 'gone' };
     });
   }
@@ -205,6 +205,41 @@ describe('Push notifications (e2e)', () => {
       await svc().flush();
       expect(await sentAt(id.mona)).not.toBeNull();
       expect(fake.sent).toHaveLength(1);
+    });
+
+    it('sends everything waiting in one run, a batch at a time', async () => {
+      await svc().flush();
+      await device(mona, tok('many')).expect(201);
+      for (let i = 0; i < 5; i++) await notify(id.mona, 'excuse.approved', { studentId: id.Layla });
+      expect(await svc().flush(2)).toBe(5);
+      expect(await prisma.notification.count({ where: { sentAt: null } })).toBe(0);
+    });
+
+    it('does not let messages that keep failing hold up the ones behind them', async () => {
+      await device(mona, tok('stuck')).expect(201);
+      await device(hoda, tok('hoda')).expect(201);
+      fake.answer = (token) => (token === tok('hoda') ? 'ok' : 'failed');
+      for (let i = 0; i < 2; i++) await notify(id.mona, 'excuse.approved', { studentId: id.Layla });
+      await notify(id.hoda, 'excuse.approved', { studentId: id.Omar });
+      fake.sent = [];
+      expect(await svc().flush(2)).toBe(1);
+      expect(await sentAt(id.hoda)).not.toBeNull();
+      expect(await prisma.notification.count({ where: { userId: id.mona, sentAt: null } })).toBe(2); // tried again next minute
+      const tries = fake.sent.map((m) => `${m.data?.notificationId} ${m.token}`);
+      expect(new Set(tries).size).toBe(tries.length); // once each, not in a loop
+      fake.answer = () => 'ok';
+      expect(await svc().flush()).toBe(2);
+    });
+
+    it('judges two messages to one phone separately', async () => {
+      await device(hoda, tok('hoda')).expect(201);
+      fake.answer = (_token, m) => (m.data?.type === 'excuse.rejected' ? 'failed' : 'ok');
+      await notify(id.hoda, 'excuse.rejected', { studentId: id.Omar });
+      await notify(id.hoda, 'excuse.approved', { studentId: id.Omar });
+      expect(await svc().flush()).toBe(1);
+      expect((await prisma.notification.findMany({ where: { userId: id.hoda, sentAt: null } })).map((n) => n.type)).toEqual(['excuse.rejected']);
+      fake.answer = () => 'ok';
+      await svc().flush();
     });
 
     it('only logs, and marks them sent, when Firebase isn’t set up', async () => {
