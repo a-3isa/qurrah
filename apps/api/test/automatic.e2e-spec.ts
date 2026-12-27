@@ -325,4 +325,12 @@ describe('Automatic attendance (e2e)', () => {
     expect(await prisma.notification.count({ where: { userId: guardian.id, type: 'attendance.arrived' } })).toBe(1);
     expect(await prisma.gatePresence.count({ where: { studentId: id, arrivedAt: { not: null } } })).toBe(1);
   });
+
+  it('never moves a band’s last sighting back when an old report arrives late', async () => {
+    const seen = async () => (await prisma.strap.findFirstOrThrow({ where: { studentId: ids.Salma } })).lastSeenAt!.getTime();
+    const now = Date.now();
+    await send('R204', [{ mac: mac(5), rssi: -60, at: now }]).expect(200);
+    await send('R205', [{ mac: mac(5), rssi: -60, at: now - 20 * MIN }]).expect(200); // a reader that was offline
+    expect(await seen()).toBe(now);
+  });
 });
