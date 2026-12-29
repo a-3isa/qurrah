@@ -317,6 +317,7 @@ The server enforces this: a teacher asking for school-wide data (the student lis
   - sends it every few seconds over **MQTT with TLS**, and only to a server whose certificate checks out
   - reads battery from the strap's telemetry
 - **When the network is down:** it keeps up to 1,500 readings and sends them later.
+- **When the server’s database is down:** the server keeps the readings that arrive over MQTT, tries every 2 seconds, and lets each one go once it is saved. They are held in memory (up to 50 MB), so restarting the server during the failure loses them.
 - **Heartbeat:** it sends a report even when nothing was heard, so the dashboard knows it is alive.
 - **Setup and recovery:** settings (Wi-Fi, serial, secret, server, MAC prefix, minimum signal, interval) are typed over the USB cable, and a watchdog restarts it if it hangs.
 - **Testing without hardware:** a **simulator** script pretends to be a gateway.

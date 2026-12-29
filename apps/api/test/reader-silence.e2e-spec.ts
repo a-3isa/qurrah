@@ -4,6 +4,7 @@ import { Client, addDays, cairoAt, kid, login, ownerClient, pastSunday, startApp
 import { AttendanceEvaluator } from '../src/devices/evaluator';
 import { IngestService } from '../src/devices/ingest';
 import { rulesFor } from '../src/devices/rules';
+import { NotificationsService } from '../src/notifications/notifications';
 import { dbDate } from '../src/common/dates';
 
 describe('A lesson the reader mostly missed (e2e)', () => {
@@ -15,7 +16,7 @@ describe('A lesson the reader mostly missed (e2e)', () => {
   const GATE = 'SIL-GATE';
   const ROOM = 'SIL-R204';
   // A day each, so the tests don't share records.
-  const [sunday, monday, tuesday, wednesday] = [0, 1, 2, 3].map((n) => addDays(pastSunday(), n));
+  const [sunday, monday, tuesday, wednesday, thursday] = [0, 1, 2, 3, 4].map((n) => addDays(pastSunday(), n));
 
   const t = (day: string, hhmm: string, sec = 0) => new Date(new Date(cairoAt(day, hhmm)).getTime() + sec * 1000);
   const hhmm = (min: number) => (min < 0 ? `09:${String(60 + min).padStart(2, '0')}` : `10:${String(min).padStart(2, '0')}`);
@@ -109,5 +110,34 @@ describe('A lesson the reader mostly missed (e2e)', () => {
     await report(ROOM, t(day, '10:12', 15), [heard(day, 12)]);
     await app.get(AttendanceEvaluator).evaluateSchool(school, t(day, '10:13'));
     expect(await told()).toBe(0);
+  });
+
+  it('a report the database fails halfway through is stored once when it is tried again', async () => {
+    const day = thursday;
+    const arrival = [0, 4].map((sec) => ({ mac: MAC, rssi: -50, at: t(day, '09:40', sec).getTime() }));
+    const from = t(day, '09:00');
+    const stored = async () => ({
+      readings: await prisma.sighting.count({ where: { schoolId, seenAt: { gte: from } } }),
+      arrivals: await prisma.gatePresence.count({ where: { studentId, date: dbDate(day), arrivedAt: { not: null } } }),
+      heard: (await prisma.gateway.findUniqueOrThrow({ where: { serial: GATE } })).lastSeenAt!.getTime() >= from.getTime(),
+    });
+    const told = () => prisma.notification.count({ where: { schoolId, type: 'attendance.arrived' } });
+    const before = await told();
+    const notify = jest.spyOn(app.get(NotificationsService), 'notify').mockRejectedValueOnce(new Error('the database went away'));
+    await expect(report(GATE, t(day, '09:40', 5), arrival)).rejects.toThrow('the database went away');
+    notify.mockRestore();
+    expect(await stored()).toEqual({ readings: 0, arrivals: 0, heard: false });
+
+    await report(GATE, t(day, '09:40', 5), arrival);
+    expect(await stored()).toEqual({ readings: 2, arrivals: 1, heard: true });
+    expect(await told()).toBe(before + 1);
+  });
+
+  it('a report saved late does not make the reader look silent since', async () => {
+    const lastSeen = async () => (await prisma.gateway.findUniqueOrThrow({ where: { serial: GATE } })).lastSeenAt;
+    const latest = t(thursday, '11:00');
+    await report(GATE, latest);
+    await report(GATE, t(thursday, '10:50'));
+    expect(await lastSeen()).toEqual(latest);
   });
 });
