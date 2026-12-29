@@ -33,6 +33,15 @@ export class MqttAuthDto {
 }
 
 const DAY = 86_400_000;
+/** How soon messages the database couldn't save are tried again, and how much of them this server keeps. */
+export const RETRY_MS = 2_000;
+export const MAX_WAITING_BYTES = 50_000_000;
+
+interface Message {
+  topic: string;
+  payload: Buffer;
+  at: Date;
+}
 
 const sameText = (a: string, b: string) => {
   const x = Buffer.from(a);
@@ -73,23 +82,29 @@ export class IngestService {
     return a.length === b.length && timingSafeEqual(a, b) ? gw : null;
   }
 
-  /** Stores what a gateway heard and handles gate arrivals straight away. */
-  async ingest(gw: Gateway, dto: SightingsDto, now = new Date()) {
-    await this.prisma.gateway.update({ where: { id: gw.id }, data: { lastSeenAt: now, firmware: dto.firmware ?? undefined } });
+  /** Stores what a gateway heard and handles gate arrivals straight away: all of it or, if the database fails, none, so it can be tried again. */
+  ingest(gw: Gateway, dto: SightingsDto, now = new Date()) {
+    return this.prisma.$transaction((db) => this.store(db, gw, dto, now), { maxWait: 10_000, timeout: 30_000 });
+  }
+
+  private async store(db: Prisma.TransactionClient, gw: Gateway, dto: SightingsDto, now: Date) {
+    // A report saved late must not make the reader look silent since.
+    const lastSeenAt = gw.lastSeenAt && gw.lastSeenAt > now ? gw.lastSeenAt : now;
+    await db.gateway.update({ where: { id: gw.id }, data: { lastSeenAt, firmware: dto.firmware ?? undefined } });
     // Remember the silence this report ends, so a lesson isn't judged on minutes nobody was listening.
     if (!gw.lastSeenAt || now.getTime() - gw.lastSeenAt.getTime() > SILENCE_MS) {
-      await this.prisma.gatewaySilence.create({ data: { gatewayId: gw.id, from: gw.lastSeenAt ?? new Date(0), to: now } });
+      await db.gatewaySilence.create({ data: { gatewayId: gw.id, from: gw.lastSeenAt ?? new Date(0), to: now } });
     }
     if (!gw.schoolId) return { stored: 0, unknown: dto.sightings.length, note: 'Gateway not claimed by a school yet.' };
     const schoolId = gw.schoolId;
     // No subscription, no tracking: don't keep readings for a school that didn't buy straps.
-    const mod = await this.prisma.schoolModule.findUnique({ where: { schoolId_key: { schoolId, key: 'attendance' } } });
+    const mod = await db.schoolModule.findUnique({ where: { schoolId_key: { schoolId, key: 'attendance' } } });
     if (!mod?.enabled || !(mod.features as Record<string, boolean> | null)?.automatic) {
       return { stored: 0, unknown: dto.sightings.length, note: 'Automatic attendance isn’t part of this school’s subscription.' };
     }
 
     const macs = [...new Set(dto.sightings.map((s) => normaliseMac(s.mac)).filter((m): m is string => !!m))];
-    const straps = await this.prisma.strap.findMany({ where: { schoolId, mac: { in: macs } } });
+    const straps = await db.strap.findMany({ where: { schoolId, mac: { in: macs } } });
     const byMac = new Map(straps.map((s) => [s.mac, s]));
 
     const rows: { schoolId: string; gatewayId: string; strapId: string; rssi: number; seenAt: Date }[] = [];
@@ -107,15 +122,15 @@ export class IngestService {
       const prev = latest.get(strap.id);
       if (!prev || seenAt > prev.seenAt) latest.set(strap.id, { seenAt, battery: s.battery ?? prev?.battery });
     }
-    if (rows.length) await this.prisma.sighting.createMany({ data: rows });
+    if (rows.length) await db.sighting.createMany({ data: rows });
     if (latest.size) {
       const values = [...latest].map(([id, l]) => Prisma.sql`(${id}, ${l.seenAt}::timestamptz AT TIME ZONE 'UTC', ${l.battery ?? null}::int)`);
-      await this.prisma.$executeRaw`
+      await db.$executeRaw`
         UPDATE "Strap" AS s SET "lastSeenAt" = GREATEST(s."lastSeenAt", v.seen),
           "battery" = CASE WHEN v.seen < s."lastSeenAt" THEN COALESCE(s."battery", v.battery) ELSE COALESCE(v.battery, s."battery") END
         FROM (VALUES ${Prisma.join(values)}) AS v(id, seen, battery) WHERE s.id = v.id`;
     }
-    if (gw.kind === GatewayKind.GATE && rows.length) await this.handleGate(gw, rows);
+    if (gw.kind === GatewayKind.GATE && rows.length) await this.handleGate(db, gw, rows);
     return { stored: rows.length, unknown };
   }
 
@@ -123,11 +138,11 @@ export class IngestService {
    * At a gate: the first confirmed sighting of the day is the arrival (the
    * parent is told), later loud sightings may mean the child is going out.
    */
-  private async handleGate(gw: Gateway, rows: { strapId: string; seenAt: Date }[]) {
-    const school = await this.prisma.school.findUniqueOrThrow({ where: { id: gw.schoolId! } });
+  private async handleGate(db: Prisma.TransactionClient, gw: Gateway, rows: { strapId: string; seenAt: Date }[]) {
+    const school = await db.school.findUniqueOrThrow({ where: { id: gw.schoolId! } });
     if (school.attendanceMode !== AttendanceMode.AUTOMATIC) return;
     const rules = rulesFor(school.detection);
-    const straps = await this.prisma.strap.findMany({
+    const straps = await db.strap.findMany({
       where: { id: { in: [...new Set(rows.map((r) => r.strapId))] }, studentId: { not: null } },
       include: { student: { include: { guardians: { where: { restricted: false } } } } },
     });
@@ -138,7 +153,7 @@ export class IngestService {
       const times = rows.filter((r) => r.strapId === strap.id).map((r) => r.seenAt.getTime());
       windows.set(strap.id, { from: new Date(Math.min(...times) - 60_000), to: new Date(Math.max(...times) + 60_000) });
     }
-    const heard = await this.prisma.sighting.findMany({
+    const heard = await db.sighting.findMany({
       where: { gatewayId: gw.id, OR: [...windows].map(([strapId, w]) => ({ strapId, seenAt: { gte: w.from, lte: w.to } })) },
       orderBy: { seenAt: 'asc' },
     });
@@ -153,7 +168,7 @@ export class IngestService {
     const dayOf = (strapId: string) => localParts(loudOf.get(strapId)![0].seenAt, school.timezone).date;
     const asked = straps.filter((s) => loudOf.get(s.id)!.length);
     const presences = asked.length
-      ? await this.prisma.gatePresence.findMany({
+      ? await db.gatePresence.findMany({
           where: { OR: asked.map((s) => ({ studentId: s.studentId!, date: dbDate(dayOf(s.id)) })) },
         })
       : [];
@@ -171,8 +186,8 @@ export class IngestService {
         const arrivedAt = confirmsArrival(recent, rules.gate);
         if (!arrivedAt) continue;
         // The database decides who records the arrival: reports that race see the same empty row, and only one wins it.
-        await this.prisma.gatePresence.createMany({ data: [{ studentId: student.id, date: day }], skipDuplicates: true });
-        const { count } = await this.prisma.gatePresence.updateMany({ where: { studentId: student.id, date: day, arrivedAt: null }, data: { arrivedAt } });
+        await db.gatePresence.createMany({ data: [{ studentId: student.id, date: day }], skipDuplicates: true });
+        const { count } = await db.gatePresence.updateMany({ where: { studentId: student.id, date: day, arrivedAt: null }, data: { arrivedAt } });
         if (count !== 1) continue;
         const at = localParts(arrivedAt, school.timezone).time;
         await this.notifications.notify(
@@ -184,13 +199,14 @@ export class IngestService {
             body: `${student.firstName} came in through ${gw.name ?? 'the school gate'} at ${at}.`,
             data: { studentId: student.id, date, time: at },
           })),
+          db,
         );
         continue;
       }
       // Already in school: a loud gate sighting well after arriving may be leaving.
       const last = loud[loud.length - 1].seenAt;
       if (last.getTime() - presence.arrivedAt.getTime() > 5 * 60_000 && !presence.leftAt) {
-        await this.prisma.gatePresence.update({ where: { studentId_date: { studentId: student.id, date: day } }, data: { lastGateAt: last } });
+        await db.gatePresence.update({ where: { studentId_date: { studentId: student.id, date: day } }, data: { lastGateAt: last } });
       }
     }
   }
@@ -248,10 +264,16 @@ export class GatewayController {
  * Gateways publish JSON to gw/<serial>/sightings (same body as the HTTP
  * endpoint). The broker has already checked who they are, so here the
  * serial in the topic identifies the gateway. Only runs when MQTT_URL is set.
+ *
+ * Gateways don't send a message again, so the ones the database can't save wait here and are
+ * tried until they are saved.
  */
 @Injectable()
 export class MqttBridge implements OnModuleInit, OnModuleDestroy {
   private client?: MqttClient;
+  // Oldest first. shortcut: kept in memory, so a restart during a database failure loses them; keep them on disk if that happens in practice.
+  private waiting: Message[] = [];
+  private retryTimer?: NodeJS.Timeout;
   private readonly logger = new Logger('MQTT');
 
   constructor(
@@ -270,24 +292,67 @@ export class MqttBridge implements OnModuleInit, OnModuleDestroy {
       this.client!.subscribe('$share/api/gw/+/sightings', { qos: 1 });
     });
     this.client.on('error', (e) => this.logger.error(e.message));
-    this.client.on('message', (topic, payload) => void this.handle(topic, payload));
+    this.client.on('message', (topic, payload) => void this.receive(topic, payload));
   }
 
   onModuleDestroy() {
     this.client?.end(true);
+    clearTimeout(this.retryTimer);
+    if (this.waiting.length) this.logger.error(`Stopped with ${this.waiting.length} messages from readers not saved.`);
   }
 
-  async handle(topic: string, payload: Buffer) {
+  async receive(topic: string, payload: Buffer, at = new Date()) {
+    const message = { topic, payload, at };
+    // Behind the ones already waiting, so a gateway's reports are saved in the order they came.
+    if (this.waiting.length || !(await this.handle(message))) this.keep(message);
+  }
+
+  /** False when the message couldn't be saved and should be tried again. */
+  private async handle({ topic, payload, at }: Message) {
     const serial = topic.split('/')[1];
+    let body: SightingsDto;
     try {
-      const gw = await this.prisma.gateway.findUnique({ where: { serial } });
-      if (!gw) return;
-      const body = plainToInstance(SightingsDto, JSON.parse(payload.toString()));
+      body = plainToInstance(SightingsDto, JSON.parse(payload.toString()));
       const errors = await validate(body);
       if (errors.length) throw new BadRequestException(errors.map((e) => e.property).join(', '));
-      await this.ingest.ingest(gw, body);
     } catch (e) {
       this.logger.warn(`Bad message from ${serial}: ${(e as Error).message}`);
+      return true;
     }
+    try {
+      const gw = await this.prisma.gateway.findUnique({ where: { serial } });
+      if (gw) await this.ingest.ingest(gw, body, at);
+      return true;
+    } catch (e) {
+      const bad = e instanceof Prisma.PrismaClientValidationError; // a value no database would take, such as an impossible date
+      this.logger.warn(`${bad ? 'Bad message' : 'Could not save a message'} from ${serial}: ${(e as Error).message}`);
+      return bad;
+    }
+  }
+
+  private keep(message: Message) {
+    this.waiting.push(message);
+    this.waiting.sort((a, b) => a.at.getTime() - b.at.getTime()); // several can fail at once, in any order
+    let bytes = this.waiting.reduce((sum, m) => sum + m.payload.length, 0);
+    while (bytes > MAX_WAITING_BYTES) {
+      const oldest = this.waiting.shift()!;
+      bytes -= oldest.payload.length;
+      this.logger.error(`No room to keep a message from ${oldest.topic.split('/')[1]} of ${oldest.at.toISOString()}.`);
+    }
+    this.retryTimer ??= setTimeout(() => void this.retry(), RETRY_MS);
+  }
+
+  private async retry() {
+    for (const message of [...this.waiting]) {
+      if (!(await this.handle(message))) {
+        // Go on to the next only if the database answers: then it was this message it refused, and after a day of that it goes.
+        if (!(await this.prisma.$queryRaw`SELECT 1`.then(() => true, () => false))) break;
+        if (Date.now() - message.at.getTime() < DAY) continue;
+        this.logger.error(`Gave up on a message from ${message.topic.split('/')[1]} of ${message.at.toISOString()}.`);
+      }
+      this.waiting = this.waiting.filter((m) => m !== message);
+    }
+    this.retryTimer = this.waiting.length ? setTimeout(() => void this.retry(), RETRY_MS) : undefined;
+    if (!this.waiting.length) this.logger.log('The messages that were waiting are saved.');
   }
 }
