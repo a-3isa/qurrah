@@ -100,7 +100,7 @@ export default function SetupPage() {
         <a href="#subjects">{t.setup.subjects}</a>
         <a href="#year-group-subjects">{t.subj.gradeTitle}</a>
       </nav>
-      <ErrorNote error={act.error} />
+      {act.error && <div className="pinned"><ErrorNote error={act.error} /></div>}
 
       <Section id="stages" title={t.eg.stagesTitle}>
         <div className="panel pad stack" style={{ gap: 14 }}>

@@ -19,4 +19,11 @@ it('shows follow-ups still open from earlier days, with their dates', async () =
   expect(screen.getByText('Follow up sunday')).toBeTruthy();
   expect(screen.queryByText('Follow up today')).toBeNull();
   expect(screen.getByText(/4 Mar/)).toBeTruthy();
+  // The page no longer reads as today's list, and one press goes back to it.
+  expect(screen.getByRole('heading', { name: '2 still open from earlier days' })).toBeTruthy();
+  expect(screen.queryByLabelText('Date')).toBeNull();
+  expect(screen.queryByRole('tab', { selected: true })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByText('Follow up monday')).toBeNull();
+  expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2030-03-05');
 });

@@ -19,6 +19,8 @@ export default function ExceptionsPage() {
   const allOpen = useApi<any[]>('/attendance/exceptions?status=OPEN');
   const earlier = (allOpen.data ?? []).filter((e) => e.date.slice(0, 10) < todayCairo());
   const [showEarlier, setShowEarlier] = useState(false);
+  // Closing the last one goes back to the day.
+  const inEarlier = showEarlier && earlier.length > 0;
   const act = useAction();
   const [resolving, setResolving] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -32,7 +34,7 @@ export default function ExceptionsPage() {
     }
   }
 
-  const list = showEarlier ? earlier : (tab === 'OPEN' ? open : resolved).data;
+  const list = inEarlier ? earlier : (tab === 'OPEN' ? open : resolved).data;
 
   return (
     <>
@@ -40,19 +42,26 @@ export default function ExceptionsPage() {
         sub={t.exc.sub}
         title={t.nav.exceptions}
       />
-      <div className="toolbar">
-        <Field label={t.common.date} id="day">
-          <input id="day" type="date" className="input" value={date} onChange={(e) => { setDate(e.target.value || todayCairo()); setShowEarlier(false); }} />
-        </Field>
-        <Tabs
-          label={t.nav.exceptions}
-          value={tab}
-          onChange={(v) => { setTab(v); setResolving(null); setShowEarlier(false); }}
-          items={[['OPEN', t.exc.openN(open.data?.length ?? 0)], ['RESOLVED', t.exc.resolvedN(resolved.data?.length ?? 0)]]}
-        />
-      </div>
+      {inEarlier ? (
+        <div className="row wrap" style={{ gap: 14 }}>
+          <button type="button" className="btn" onClick={() => { setShowEarlier(false); setResolving(null); }}>{t.common.back}</button>
+          <h2>{t.exc.earlierN(earlier.length)}</h2>
+        </div>
+      ) : (
+        <div className="toolbar">
+          <Field label={t.common.date} id="day">
+            <input id="day" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value || todayCairo())} />
+          </Field>
+          <Tabs
+            label={t.nav.exceptions}
+            value={tab}
+            onChange={(v) => { setTab(v); setResolving(null); }}
+            items={[['OPEN', t.exc.openN(open.data?.length ?? 0)], ['RESOLVED', t.exc.resolvedN(resolved.data?.length ?? 0)]]}
+          />
+        </div>
+      )}
       <ErrorNote error={open.error ?? act.error} />
-      {earlier.length > 0 && !showEarlier && (
+      {earlier.length > 0 && !inEarlier && (
         <div className="row"><button type="button" className="btn" onClick={() => { setShowEarlier(true); setResolving(null); }}>{t.exc.earlierN(earlier.length)}</button></div>
       )}
       <section className="panel">
@@ -63,7 +72,7 @@ export default function ExceptionsPage() {
                 <div className="stack" style={{ flex: '1 1 420px', minWidth: 0 }}>
                   <span className="row wrap">
                     <Tag tone={EXCEPTION_TONE[e.type]}>{t.exc.type[e.type as keyof typeof t.exc.type] ?? e.type}</Tag>
-                    <span className="small cap num">{showEarlier ? dateTimeCairo(e.createdAt) : timeCairo(e.createdAt)}</span>
+                    <span className="small cap num">{inEarlier ? dateTimeCairo(e.createdAt) : timeCairo(e.createdAt)}</span>
                     {e.student && <span className="small muted">{x(`${e.student.firstName} ${e.student.lastName}${e.student.class ? ` · ${e.student.class.name}` : ''}`)}</span>}
                   </span>
                   <span style={{ fontSize: 16, lineHeight: 1.5, textWrap: 'pretty' }}>{x(e.message)}</span>
@@ -73,7 +82,7 @@ export default function ExceptionsPage() {
                 </div>
                 <div className="row" style={{ flex: '0 0 auto' }}>
                   {e.student && <Link className="btn" href={`/students/${e.student.id ?? e.studentId}`}>{t.exc.openStudent}</Link>}
-                  {e.status === 'OPEN' && resolving !== e.id && (!showEarlier || me.role === 'SCHOOL_ADMIN') && (
+                  {e.status === 'OPEN' && resolving !== e.id && (!inEarlier || me.role === 'SCHOOL_ADMIN') && (
                     <button type="button" className="btn primary" onClick={() => { setResolving(e.id); setNote(''); }}>{t.exc.resolve}</button>
                   )}
                 </div>

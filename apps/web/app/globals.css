@@ -342,6 +342,8 @@ input[type='search'].input { max-width: 420px; padding: 0 14px; }
 .note .note-body b { font-weight: 600; }
 .note.warn { background: var(--l-bg); color: var(--warn-ink); }
 .note.error { background: var(--a-bg); color: var(--error-ink); }
+/* On a long page: a message at the top stays in view while the page is scrolled down. */
+.pinned { position: sticky; top: 12px; z-index: 5; }
 .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--p-dot); }
 .toast { position: fixed; bottom: 32px; inset-inline-start: calc(248px + 40px); background: var(--ink); color: var(--bg); border-radius: var(--r-md); padding: 12px 16px; font-size: 14px; box-shadow: 0 8px 24px var(--shadow); animation: fade .2s ease-out; z-index: 50; max-width: calc(100vw - 32px); }

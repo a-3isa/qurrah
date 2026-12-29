@@ -76,7 +76,7 @@ export function PaperPicker({ files, onChange, studentId, saved = [], onSavedCha
   saved?: PaperFile[];
   onSavedChange?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, x } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -99,7 +99,7 @@ export function PaperPicker({ files, onChange, studentId, saved = [], onSavedCha
           onChange(next);
         }
       } catch (e) {
-        setError(`${f.name}: ${(e as Error).message}`);
+        setError(`${f.name}: ${x((e as Error).message)}`);
       } finally {
         setBusy(null);
       }
@@ -111,7 +111,7 @@ export function PaperPicker({ files, onChange, studentId, saved = [], onSavedCha
       await del(`/students/${studentId}/files/${f.id}`);
       onSavedChange?.();
     } catch (e) {
-      toast((e as Error).message);
+      toast(x((e as Error).message));
     }
   }
 
