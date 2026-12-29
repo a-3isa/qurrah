@@ -100,9 +100,11 @@ export function Note({ tone = 'info', title, children }: { tone?: 'info' | 'warn
   );
 }
 
+/** What went wrong. The API writes it in English, so it is translated here, for every page. */
 export function ErrorNote({ error }: { error: string | null | undefined }) {
+  const { x } = useI18n();
   if (!error) return null;
-  return <Note tone="error">{error}</Note>;
+  return <Note tone="error">{x(error)}</Note>;
 }
 
 export function Empty({ children, title }: { children?: ReactNode; title?: ReactNode }) {
