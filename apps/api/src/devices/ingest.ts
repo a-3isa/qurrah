@@ -263,7 +263,8 @@ export class MqttBridge implements OnModuleInit, OnModuleDestroy {
     const url = process.env.MQTT_URL;
     if (!url) return;
     // Two servers in containers can share a process number, and the broker drops the first of two clients with one name.
-    this.client = connect(url, { username: process.env.MQTT_USERNAME, password: process.env.MQTT_PASSWORD, clientId: `api-${randomUUID()}` });
+    // The broker asks this API to check the login, so it refuses while the API is starting; mqtt.js would not try again.
+    this.client = connect(url, { username: process.env.MQTT_USERNAME, password: process.env.MQTT_PASSWORD, clientId: `api-${randomUUID()}`, reconnectOnConnackError: true });
     this.client.on('connect', () => {
       this.logger.log(`Connected to ${url}`);
       this.client!.subscribe('$share/api/gw/+/sightings', { qos: 1 });
