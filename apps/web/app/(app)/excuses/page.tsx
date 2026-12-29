@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { blobUrl, dateTimeCairo, post } from '@/lib/api';
+import { blobUrl, post } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { EXCUSE_TONE } from '@/components/Lessons';
@@ -10,7 +10,7 @@ import { Empty, ErrorNote, Field, PageHead, Tabs, Tag, toast } from '@/component
 type Tab = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL';
 
 export default function ExcusesPage() {
-  const { t, x } = useI18n();
+  const { t, x, dateTime } = useI18n();
   const [tab, setTab] = useState<Tab>('PENDING');
   const list = useApi<any[]>(`/excuses${tab === 'ALL' ? '' : `?status=${tab}`}`);
   const waiting = useApi<any[]>('/excuses?status=PENDING');
@@ -61,9 +61,9 @@ export default function ExcusesPage() {
                   </span>
                   <span className="num" style={{ fontSize: 15 }}>{t.excuses.days(e.fromDate.slice(0, 10), e.toDate.slice(0, 10))}</span>
                   {e.note && <span style={{ fontSize: 15, lineHeight: 1.5, textWrap: 'pretty' }}>“{x(e.note)}”</span>}
-                  <span className="small muted">{x(t.excuses.sentBy(e.submittedBy.name, dateTimeCairo(e.createdAt)))}{e.submittedBy.phone ? ` · ${e.submittedBy.phone}` : ''}</span>
+                  <span className="small muted">{x(t.excuses.sentBy(e.submittedBy.name, dateTime(e.createdAt)))}{e.submittedBy.phone ? ` · ${e.submittedBy.phone}` : ''}</span>
                   {e.status !== 'PENDING' && (
-                    <span className="small" style={{ color: e.status === 'APPROVED' ? 'var(--p)' : 'var(--a)' }}>{x(t.excuses.decided(dateTimeCairo(e.decidedAt), e.decisionNote))}</span>
+                    <span className="small" style={{ color: e.status === 'APPROVED' ? 'var(--p)' : 'var(--a)' }}>{x(t.excuses.decided(dateTime(e.decidedAt), e.decisionNote))}</span>
                   )}
                 </div>
                 <div className="row wrap" style={{ flex: '0 0 auto' }}>

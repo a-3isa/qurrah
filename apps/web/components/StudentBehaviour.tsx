@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import { dateTimeCairo } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { has, useSession } from '@/lib/session';
@@ -10,7 +9,7 @@ import { Empty, Section, Tag, toast } from './ui';
 /** Behaviour on a student's page: this year's totals, the latest notes, and a way to add one. */
 export function StudentBehaviour({ student }: { student: { id: string; name: string } }) {
   const { me } = useSession();
-  const { t, x, staff } = useI18n();
+  const { t, x, staff, dateTime } = useI18n();
   const merits = has(me, 'behavior', 'merits');
   const [adding, setAdding] = useState(false);
   const notes = useApi<any[]>(`/behaviour?studentId=${student.id}`);
@@ -44,7 +43,7 @@ export function StudentBehaviour({ student }: { student: { id: string; name: str
                 </span>
                 <span style={{ lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{x(n.text)}</span>
                 <span className="small muted">
-                  {x(t.beh.by(n.author ? staff(n.author) : '—', dateTimeCairo(n.occurredAt)))} · {n.visibleToParents ? (n.readByParent ? t.beh.readByParent : t.beh.shared) : t.beh.notShared}
+                  {x(t.beh.by(n.author ? staff(n.author) : '—', dateTime(n.occurredAt)))} · {n.visibleToParents ? (n.readByParent ? t.beh.readByParent : t.beh.shared) : t.beh.notShared}
                 </span>
               </article>
             );

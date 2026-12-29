@@ -1,12 +1,12 @@
 'use client';
 import { FormEvent, useState } from 'react';
-import { dateTimeCairo, post } from '@/lib/api';
+import { post } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { Empty, ErrorNote, Field, PageHead, Pill, Section } from '@/components/ui';
 
 export default function OwnerGatewaysPage() {
-  const { t } = useI18n();
+  const { t, dateTime } = useI18n();
   const gateways = useApi<any[]>('/owner/gateways');
   const act = useAction();
   const [serial, setSerial] = useState('');
@@ -56,7 +56,7 @@ export default function OwnerGatewaysPage() {
                   <td>{g.school?.name ?? '—'}</td>
                   <td>{g.school ? <Pill tone="P" glyph="✓">{t.ogw.claimed}</Pill> : <Pill tone="L" glyph="◔">{t.ogw.waiting}</Pill>}</td>
                   <td className="mono"><bdi dir="ltr">{g.claimCode}</bdi></td>
-                  <td className="small num">{g.lastSeenAt ? dateTimeCairo(g.lastSeenAt) : t.devices.never}</td>
+                  <td className="small num">{g.lastSeenAt ? dateTime(g.lastSeenAt) : t.devices.never}</td>
                   <td><button type="button" className="btn small" onClick={() => newSecret(g.id, g.serial)} disabled={act.busy}>{t.ogw.newSecret}</button></td>
                 </tr>
               ))}

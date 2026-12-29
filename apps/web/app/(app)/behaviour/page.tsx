@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { dateTimeCairo, post } from '@/lib/api';
+import { post } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { has, useSession } from '@/lib/session';
@@ -11,7 +11,7 @@ type Tab = 'ALL' | Kind;
 
 export default function BehaviourPage() {
   const { me } = useSession();
-  const { t, x, staff } = useI18n();
+  const { t, x, staff, dateTime } = useI18n();
   const merits = has(me, 'behavior', 'merits');
   const [tab, setTab] = useState<Tab>('ALL');
   const [classId, setClassId] = useState('');
@@ -73,7 +73,7 @@ export default function BehaviourPage() {
                       <span className="small muted">{[n.place && `${t.beh.place}: ${n.place}`, n.actionTaken && `${t.beh.actionTaken}: ${n.actionTaken}`].filter(Boolean).map((s) => x(s as string)).join(' · ')}</span>
                     )}
                     <span className="small muted">
-                      {x(t.beh.by(n.author ? staff(n.author) : '—', dateTimeCairo(n.occurredAt)))} · {n.visibleToParents ? (n.readByParent ? t.beh.readByParent : t.beh.shared) : t.beh.notShared}
+                      {x(t.beh.by(n.author ? staff(n.author) : '—', dateTime(n.occurredAt)))} · {n.visibleToParents ? (n.readByParent ? t.beh.readByParent : t.beh.shared) : t.beh.notShared}
                     </span>
                   </div>
                   {mine && (

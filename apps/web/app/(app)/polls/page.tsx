@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { cairoInstant, dateTimeCairo, post, todayCairo } from '@/lib/api';
+import { cairoInstant, post, todayCairo } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -13,7 +13,7 @@ const tomorrow = () => new Date(Date.now() + 86400_000).toLocaleDateString('en-C
 
 export default function PollsPage() {
   const { me } = useSession();
-  const { t, x } = useI18n();
+  const { t, x, dateTime } = useI18n();
   const canWrite = me.role === 'SCHOOL_ADMIN' || me.role === 'TEACHER';
   const polls = useApi<any[]>('/polls');
   const act = useAction();
@@ -43,7 +43,7 @@ export default function PollsPage() {
                     <strong style={{ fontSize: 16 }}>{x(p.question)}</strong>
                   </span>
                   <span className="small muted">
-                    {t.audience.summary(p.audience.kind, p.audience.ids.length)} · {t.poll.voted(p.voters, p.targets)} · {p.open ? t.poll.closesOn(dateTimeCairo(p.closesAt)) : ''}
+                    {t.audience.summary(p.audience.kind, p.audience.ids.length)} · {t.poll.voted(p.voters, p.targets)} · {p.open ? t.poll.closesOn(dateTime(p.closesAt)) : ''}
                   </span>
                 </div>
                 <div className="row wrap">

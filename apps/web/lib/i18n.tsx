@@ -31,6 +31,9 @@ const moduleAr = (name: string): string => {
   return key ? ar.moduleNames[key] : name;
 };
 
+/** The parent a row of the import sheet is about. */
+const PARENT_AR: Record<string, string> = { Mother: 'الأم', Father: 'الأب', Guardian: 'الوصي' };
+
 const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
   [/^The register for (.+) with (.+) \(period (\d+)\) hasn’t been taken yet\. Teacher: (.+)\.$/, (_, sub, c, p, t) => `لم يُرصد حضور حصة ${sub} لفصل ${c} (الحصة ${p}) بعد، وهي من حصص ${t}.`],
   [/^The register for (.+) with (.+) \(period (\d+)\) hasn’t been taken yet\.$/, (_, sub, c, p) => `لم يُرصد حضور حصة ${sub} لفصل ${c} (الحصة ${p}) بعد.`],
@@ -344,6 +347,19 @@ const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
   [/^(.+) already teaches (.+) in period (\d+)\.$/, (_, who, cls, p) => `${who} يدرّس الفصل ${cls} في الحصة ${p} بالفعل.`],
   [/^(.+) already has (.+) in period (\d+)\.$/, (_, cls, sub, p) => `لدى الفصل ${cls} حصة ${sub} في الحصة ${p} بالفعل.`],
   [/^(.+) is already used by (.+) in period (\d+)\.$/, (_, room, cls, p) => `القاعة ${room} مستخدمة بالفعل مع الفصل ${cls} في الحصة ${p}.`],
+  // What is wrong with a row of the import sheet
+  [/^(Student code|First name|Last name) is missing\.$/, (_, h) => `لم يُكتب ${({ 'Student code': 'كود الطالب', 'First name': 'الاسم الأول', 'Last name': 'اسم العائلة' } as Record<string, string>)[h]}.`],
+  [/^Student code (.+) appears twice in the sheet\.$/, (_, c) => `كود الطالب ${c} مكرر في الملف.`],
+  [/^There is no class called “(.+)”\. Add it first or fix the name\.$/, (_, c) => `لا يوجد فصل باسم «${c}». يُرجى إضافته أولًا أو تصحيح الاسم.`],
+  [/^(Mother|Father|Guardian) name is missing\.$/, (_, w) => `لم يُكتب اسم ${PARENT_AR[w]}.`],
+  [/^(Mother|Father|Guardian) email is missing: parents sign up in the app with it\.$/, (_, w) => `لم يُكتب البريد الإلكتروني الخاص ب${PARENT_AR[w]}، وبه يُنشأ الحساب في التطبيق.`],
+  [/^(Mother|Father|Guardian) email “(.+)” isn’t a valid email address\.$/, (_, w, e) => `البريد الإلكتروني الخاص ب${PARENT_AR[w]} «${e}» غير صحيح.`],
+  [/^(Mother|Father|Guardian) email “(.+)” belongs to another account\.$/, (_, w, e) => `البريد الإلكتروني الخاص ب${PARENT_AR[w]} «${e}» يخص حسابًا آخر.`],
+  [/^(Mother|Father|Guardian) email “(.+)” is already used by another parent of this student\.$/, (_, w, e) => `البريد الإلكتروني الخاص ب${PARENT_AR[w]} «${e}» مستخدم بالفعل لولي أمر آخر لهذا الطالب.`],
+  [/^(Mother|Father|Guardian) mobile “(.+)” needs the country code, like (\+\d+)\.$/, (_, w, p, like) => `رقم الهاتف الخاص ب${PARENT_AR[w]} «${p}» ينقصه كود الدولة، مثل ${like}.`],
+  [/^(Mother|Father|Guardian) mobile “(.+)” belongs to another parent or account\.$/, (_, w, p) => `رقم الهاتف الخاص ب${PARENT_AR[w]} «${p}» يخص ولي أمر أو حسابًا آخر.`],
+  [/^Each student needs at least one parent or guardian: fill the mother, father or guardian columns\.$/, () => 'يلزم ولي أمر أو وصي واحد على الأقل لكل طالب. يُرجى ملء أعمدة الأم أو الأب أو الوصي.'],
+  [/^Smart bands aren’t part of this school’s subscription, so leave the Smart band column empty\.$/, () => 'الأساور الذكية ليست ضمن اشتراك المدرسة، لذا يُرجى ترك عمود «Smart band» فارغًا.'],
   [/^Smart band “(.+)” isn’t a valid address\.$/, (_, m) => `عنوان السوار «${m}» غير صالح.`],
   [/^Smart band (.+) appears twice in the sheet\.$/, (_, m) => `السوار ${m} مكرر في الملف.`],
   [/^Smart band (.+) already belongs to another student\.$/, (_, m) => `السوار ${m} مخصص لطالب آخر بالفعل.`],
@@ -412,6 +428,8 @@ interface I18n {
   x: (s: string) => string;
   /** Date-only "YYYY-MM-DD" as words, e.g. "Thursday 1 October" / "الخميس 1 أكتوبر". */
   day: (date: string, opts?: Intl.DateTimeFormatOptions) => string;
+  /** A moment as Cairo date and time, e.g. "1 Oct, 07:42" / «1 أكتوبر، 07:42». */
+  dateTime: (iso: string) => string;
   /** A member of staff as they are addressed: "Ms. Hana Nabil" / «مس Hana Nabil». */
   staff: (u: { name: string; honorific?: string | null } | null | undefined) => string;
   /** A subject's name in this language: the Arabic one when the school has given it, else the English one. */
@@ -465,6 +483,8 @@ export function LangProvider({ children }: { children: ReactNode }) {
       },
       day: (date, opts = { weekday: 'long', day: 'numeric', month: 'long' }) =>
         new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)),
+      dateTime: (iso) =>
+        new Intl.DateTimeFormat(locale, { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)),
     };
   }, [lang, setLang]);
 

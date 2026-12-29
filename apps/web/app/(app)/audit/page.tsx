@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import { dateTimeCairo } from '@/lib/api';
 import { detailsText } from '@/lib/auditText';
 import { useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
@@ -14,7 +13,7 @@ const AREA: Record<string, Filter> = {
 };
 
 export default function AuditPage() {
-  const { t, x, staff } = useI18n();
+  const { t, x, staff, dateTime } = useI18n();
   const log = useApi<any[]>('/audit');
   const [filter, setFilter] = useState<Filter>('all');
   const area = (action: string) => AREA[action.split('.')[0]] ?? 'setup';
@@ -32,7 +31,7 @@ export default function AuditPage() {
             <tbody>
               {rows.map((a) => (
                 <tr key={a.id}>
-                  <td className="num muted" style={{ whiteSpace: 'nowrap' }}>{dateTimeCairo(a.createdAt)}</td>
+                  <td className="num muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(a.createdAt)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {a.actor ? <>{x(staff(a.actor))}<div className="small muted">{t.roles[a.actor.role as keyof typeof t.roles] ?? a.actor.role}</div></> : <span className="muted">—</span>}
                   </td>
