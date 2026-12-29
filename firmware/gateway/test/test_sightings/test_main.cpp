@@ -1,6 +1,7 @@
 // Runs on a computer: pio test -e native
 #include <unity.h>
 #include <algorithm>
+#include <cstdio>
 #include <sightings.h>
 
 using namespace sightings;
@@ -9,6 +10,13 @@ void setUp() {}
 void tearDown() {}
 
 static const std::string STRAP = "DC:0D:30:AA:4A:11";
+
+/** The address of strap number n: 11 is DC:0D:30:00:00:0B. */
+static std::string strap(int n) {
+  char mac[18];
+  snprintf(mac, sizeof mac, "DC:0D:30:00:00:%02X", n);
+  return mac;
+}
 
 void test_keeps_the_loudest_reading_and_when_it_was_heard() {
   Window w;
@@ -75,8 +83,8 @@ void test_an_empty_prefix_allows_every_address() {
 void test_backlog_keeps_everything_while_it_has_room() {
   Backlog b;
   Window w;
-  hear(w, "A", -60, 1, -1);
-  hear(w, "B", -60, 1, -1);
+  hear(w, strap(1), -60, 1, -1);
+  hear(w, strap(2), -60, 1, -1);
   addToBacklog(b, w, 5);
   addToBacklog(b, w, 5);
   TEST_ASSERT_EQUAL(4, (int)b.size());
@@ -86,18 +94,18 @@ void test_backlog_drops_the_oldest_when_full() {
   Backlog b;
   for (int i = 1; i <= 5; i++) {
     Window w;
-    hear(w, "M" + std::to_string(i), -60, (uint64_t)i, -1);
+    hear(w, strap(i), -60, (uint64_t)i, -1);
     addToBacklog(b, w, 3);
   }
   TEST_ASSERT_EQUAL(3, (int)b.size());
-  TEST_ASSERT_EQUAL_STRING("M3", b[0].first.c_str());  // M1 and M2 were the oldest
-  TEST_ASSERT_EQUAL_STRING("M5", b[2].first.c_str());
+  TEST_ASSERT_EQUAL_STRING(strap(3).c_str(), macText(b[0]).c_str());  // straps 1 and 2 were the oldest
+  TEST_ASSERT_EQUAL_STRING(strap(5).c_str(), macText(b[2]).c_str());
 }
 
 void test_backlog_cap_applies_to_one_big_window() {
   Backlog b;
   Window w;
-  for (int i = 0; i < 10; i++) hear(w, "M" + std::to_string(100 + i), -60, (uint64_t)i, -1);
+  for (int i = 0; i < 10; i++) hear(w, strap(100 + i), -60, (uint64_t)i, -1);
   addToBacklog(b, w, 4);
   TEST_ASSERT_EQUAL(4, (int)b.size());
 }
@@ -108,30 +116,43 @@ void test_a_full_backlog_keeps_two_readings_a_minute_for_each_strap() {
   // One strap heard every 10 s for two minutes, loudest at 20 s and next loudest right beside it at 21 s.
   const int rssi[] = {-80, -75, -60, -70, -78, -79};
   for (int m = 0; m < 2; m++) {
-    for (int i = 0; i < 6; i++) b.push_back({STRAP, {rssi[i], minute + m * 60000 + i * 10000, -1}});
-    b.push_back({STRAP, {-61, minute + m * 60000 + 21000, -1}});
+    for (int i = 0; i < 6; i++) b.push_back(pack(STRAP, {rssi[i], minute + m * 60000 + i * 10000, -1}));
+    b.push_back(pack(STRAP, {-61, minute + m * 60000 + 21000, -1}));
   }
   Window w;
-  hear(w, "B", -60, minute + 120000, -1);
+  hear(w, strap(1), -60, minute + 120000, -1);
   addToBacklog(b, w, 14);
   TEST_ASSERT_EQUAL(5, (int)b.size());
-  TEST_ASSERT_TRUE(b[0].second.at == minute + 20000);
-  TEST_ASSERT_TRUE(b[1].second.at == minute + 30000);  // not the one a second later: a gate needs 3 s between them
-  TEST_ASSERT_TRUE(b[2].second.at == minute + 80000);
-  TEST_ASSERT_EQUAL_STRING("B", b[4].first.c_str());
+  TEST_ASSERT_TRUE(b[0].at == minute + 20000);
+  TEST_ASSERT_TRUE(b[1].at == minute + 30000);  // not the one a second later: a gate needs 3 s between them
+  TEST_ASSERT_TRUE(b[2].at == minute + 80000);
+  TEST_ASSERT_EQUAL_STRING(strap(1).c_str(), macText(b[4]).c_str());
+}
+
+void test_a_stored_reading_is_small_and_loses_nothing() {
+  TEST_ASSERT_EQUAL(16, (int)sizeof(Reading));  // 1,500 of them have to fit beside TLS
+  Reading r = pack(STRAP, {-127, 29000000ull * 60000 + 1, 100});
+  TEST_ASSERT_EQUAL_STRING(STRAP.c_str(), macText(r).c_str());
+  TEST_ASSERT_EQUAL_INT(-127, r.rssi);
+  TEST_ASSERT_TRUE(r.at == 29000000ull * 60000 + 1);
+  TEST_ASSERT_EQUAL_INT(100, r.battery);
+  TEST_ASSERT_EQUAL_INT(-1, pack(STRAP, {-60, 1, -1}).battery);
 }
 
 void test_a_class_offline_for_25_minutes_keeps_every_minute() {
   Backlog b;
+  b.reserve(1500);
+  const Reading* place = b.data();
   const uint64_t minute = 29000000ull * 60000;
   for (int t = 0; t < 25 * 60; t += 5) {  // 28 straps, a window every 5 s
     Window w;
-    for (int s = 0; s < 28; s++) hear(w, "S" + std::to_string(s), -60 - (t + s) % 20, minute + t * 1000ull + s, -1);
+    for (int s = 0; s < 28; s++) hear(w, strap(s), -60 - (t + s) % 20, minute + t * 1000ull + s, -1);
     addToBacklog(b, w, 1500);
     TEST_ASSERT_TRUE(b.size() <= 1500);
+    TEST_ASSERT_TRUE(b.data() == place);  // never asks for a bigger block: the board has none to give
   }
   bool heard[28][25] = {};
-  for (const auto& r : b) heard[std::stoi(r.first.substr(1))][(r.second.at - minute) / 60000] = true;
+  for (const auto& r : b) heard[r.mac[5]][(r.at - minute) / 60000] = true;
   for (auto& strap : heard)
     for (bool m : strap) TEST_ASSERT_TRUE(m);
 }
@@ -214,6 +235,7 @@ int main(int, char**) {
   RUN_TEST(test_backlog_drops_the_oldest_when_full);
   RUN_TEST(test_backlog_cap_applies_to_one_big_window);
   RUN_TEST(test_a_full_backlog_keeps_two_readings_a_minute_for_each_strap);
+  RUN_TEST(test_a_stored_reading_is_small_and_loses_nothing);
   RUN_TEST(test_a_class_offline_for_25_minutes_keeps_every_minute);
   RUN_TEST(test_retry_waits_double_each_time_up_to_the_most);
   RUN_TEST(test_retry_waits_stay_in_the_upper_half_of_the_cap);

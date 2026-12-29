@@ -130,6 +130,9 @@ bool connectMqtt() {
   }
   mqtt.setServer(cfg.mqttHost.c_str(), cfg.mqttPort);
   mqtt.setBufferSize(MQTT_MAX_PACKET_SIZE);
+  // The board has one radio, and listening for straps takes 90% of it: without this pause a login that takes
+  // 1.3 s can take over 8 s. loop() starts listening again.
+  NimBLEDevice::getScan()->stop();
   // The watchdog restarts the board after 30 s, and a restart loses the backlog. Left alone, a server that
   // doesn't answer holds us for longer than that. So: look the name up first (up to 15 s), feed the
   // watchdog, then allow 5 s to connect, 8 s for TLS and 4 s for the login.
@@ -174,10 +177,10 @@ void publishBacklog() {
     size_t n = std::min(CHUNK, backlog.size());
     for (size_t i = 0; i < n; i++) {
       JsonObject o = arr.add<JsonObject>();
-      o["mac"] = backlog[i].first.c_str();
-      o["rssi"] = backlog[i].second.rssi;
-      if (backlog[i].second.at) o["at"] = backlog[i].second.at;
-      if (backlog[i].second.battery >= 0) o["battery"] = backlog[i].second.battery;
+      o["mac"] = sightings::macText(backlog[i]);
+      o["rssi"] = backlog[i].rssi;
+      if (backlog[i].at) o["at"] = backlog[i].at;
+      if (backlog[i].battery >= 0) o["battery"] = backlog[i].battery;
     }
     String body;
     serializeJson(doc, body);
@@ -233,6 +236,7 @@ void setup() {
   esp_task_wdt_init(30, true);
   esp_task_wdt_add(nullptr);
   cfg.load();
+  backlog.reserve(MAX_BUFFERED);  // now, while memory is in one piece: growing later can fail and restart the board
   WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { wifiReason = info.wifi_sta_disconnected.reason; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   Serial.printf("\nQurrah gateway %s\n", FIRMWARE_VERSION);
   if (!cfg.complete()) {
@@ -249,6 +253,8 @@ void loop() {
   esp_task_wdt_reset();
   handleConsole();
   if (!cfg.complete()) { delay(50); return; }
+  NimBLEScan* scan = NimBLEDevice::getScan();
+  if (!scan->isScanning()) scan->start(0, nullptr, false);  // connectMqtt() pauses it
   if (WiFi.status() != WL_CONNECTED) connectWifi();
   mqtt.loop();
   if (millis() - lastReport >= cfg.reportMs) {
