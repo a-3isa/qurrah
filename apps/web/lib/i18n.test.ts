@@ -107,6 +107,16 @@ describe('serverTextAr, sentences with a number or a name in them', () => {
   });
 });
 
+describe('what is wrong with a row of the import sheet', () => {
+  it('names the parent, and keeps the email and the number as they were typed', () => {
+    expect(serverTextAr('First name is missing.')).toBe('لم يُكتب الاسم الأول.');
+    expect(serverTextAr('Mother name is missing.')).toBe('لم يُكتب اسم الأم.');
+    expect(serverTextAr('Father email “ali@” isn’t a valid email address.')).toBe('البريد الإلكتروني الخاص بالأب «ali@» غير صحيح.');
+    expect(serverTextAr('Guardian mobile “0100 123” needs the country code, like +201001234567.')).toBe('رقم الهاتف الخاص بالوصي «0100 123» ينقصه كود الدولة، مثل +201001234567.');
+    expect(serverTextAr('There is no class called “4-Z”. Add it first or fix the name.')).toBe('لا يوجد فصل باسم «4-Z». يُرجى إضافته أولًا أو تصحيح الاسم.');
+  });
+});
+
 describe('every sentence the API can answer with', () => {
   // Only gateways (the readers) ever see these; nobody reads them on a screen.
   const GATEWAY_ONLY = new Set(['Gateway credentials missing.', 'Unknown gateway or wrong secret.']);

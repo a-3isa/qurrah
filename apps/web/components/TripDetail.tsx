@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { dateTimeCairo, post, todayCairo } from '@/lib/api';
+import { post, todayCairo } from '@/lib/api';
 import { useAction, useApi, useEvery } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -116,7 +116,7 @@ function Consents({ trip, canEdit, onChanged }: { trip: any; canEdit: boolean; o
 
 /** One trip: its state and the buttons that move it on, who has answered, and the headcount on the day. */
 export function TripDetail({ trip, onBack, onEdit, onChanged }: { trip: any; onBack: () => void; onEdit: () => void; onChanged: () => void | Promise<void> }) {
-  const { t, x, staff, day, lang } = useI18n();
+  const { t, x, staff, day, lang, dateTime } = useI18n();
   const { me } = useSession();
   const act = useAction();
   const isAdmin = me.role === 'SCHOOL_ADMIN';
@@ -160,7 +160,7 @@ export function TripDetail({ trip, onBack, onEdit, onChanged }: { trip: any; onB
       </div>
       <span className="small muted">{t.act.consentsLine(trip.counts.given, trip.counts.declined, trip.counts.waiting)}</span>
       {trip.description && <p style={{ margin: 0, maxWidth: 680 }}>{trip.description}</p>}
-      {trip.status === 'OPEN' && <Note>{t.act.deadline(x(dateTimeCairo(trip.consentBy)))}</Note>}
+      {trip.status === 'OPEN' && <Note>{t.act.deadline(x(dateTime(trip.consentBy)))}</Note>}
       {trip.status === 'CANCELLED' && <Note tone="warn">{t.act.status.CANCELLED}</Note>}
       {live && today && (isAdmin || isLeader) && (
         <div className="row"><button type="button" className={`btn${counting ? '' : ' primary'}`} onClick={() => setCounting(!counting)}>{counting ? t.act.consentsTab : t.act.headcountToday}</button></div>

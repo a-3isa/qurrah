@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useState } from 'react';
-import { dateTimeCairo, patch, post, put, timeCairo } from '@/lib/api';
+import { patch, post, put, timeCairo } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { Dict } from '@/lib/strings';
@@ -9,7 +9,7 @@ import { Empty, ErrorNote, Field, Note, PageHead, Pill, Section, Tabs, toast } f
 const online = (iso: string | null) => !!iso && Date.now() - Date.parse(iso) < 5 * 60_000;
 
 export default function DevicesPage() {
-  const { t } = useI18n();
+  const { t, dateTime } = useI18n();
   const [tab, setTab] = useState<'gateways' | 'straps' | 'rules'>('gateways');
   const gateways = useApi<any[]>('/devices/gateways');
   const straps = useApi<any[]>('/devices/straps');
@@ -162,7 +162,7 @@ export default function DevicesPage() {
                         </select>
                       </td>
                       <td className="num">{s.battery == null ? '—' : s.battery < 20 ? <Pill tone="L" glyph="!">{t.devices.low(s.battery)}</Pill> : `${s.battery}%`}</td>
-                      <td className="small num">{s.lastSeenAt ? dateTimeCairo(s.lastSeenAt) : t.devices.never}</td>
+                      <td className="small num">{s.lastSeenAt ? dateTime(s.lastSeenAt) : t.devices.never}</td>
                     </tr>
                   ))}
                 </tbody>

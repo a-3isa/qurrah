@@ -108,6 +108,10 @@ export function serverMessages(): ServerMessage[] {
       const comma = args.indexOf(',');
       if (comma > 0) for (const text of literals(args.slice(comma + 1))) if (/ /.test(text)) found.push({ file, text });
     }
+    // What is wrong with a row of the import sheet: err('…').
+    for (const m of src.matchAll(/\berr\s*\(/g)) {
+      for (const text of literals(balanced(src, m.index! + m[0].length - 1))) found.push({ file, text });
+    }
     // The wording of a rule on a form field: @IsEmail({}, { message: '…' }).
     for (const m of src.matchAll(/@Is\w+\s*\(/g)) {
       const args = balanced(src, m.index! + m[0].length - 1);
@@ -131,6 +135,8 @@ function candidates(expression: string): string[] {
   if (/kind/i.test(expression)) return ['praise', 'concern', 'incident'];
   if (/gender/i.test(expression)) return ['boy', 'girl'];
   if (/relation/i.test(expression)) return ['mother', 'father', 'guardian'];
+  if (/^who$/.test(expression)) return ['Mother', 'Father', 'Guardian'];
+  if (/c\.header/.test(expression)) return ['Student code', 'First name', 'Last name'];
   if (/missing/.test(expression)) return ['student’s photo', 'birth certificate', 'student’s photo and birth certificate'];
   return GENERIC;
 }

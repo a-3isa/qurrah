@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { blobUrl, dateTimeCairo, del, patch, post, upload } from '@/lib/api';
+import { blobUrl, del, patch, post, upload } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -13,7 +13,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function AnnouncementsPage() {
   const { me } = useSession();
-  const { t, x, staff } = useI18n();
+  const { t, x, staff, dateTime } = useI18n();
   const isTeacher = me.role === 'TEACHER';
   const canWrite = me.role === 'SCHOOL_ADMIN' || isTeacher;
   const [tab, setTab] = useState<Tab>('SENT');
@@ -76,7 +76,7 @@ export default function AnnouncementsPage() {
                   </span>
                   <span style={{ lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{x(a.body)}</span>
                   <span className="small muted">
-                    {t.audience.summary(a.audience.kind, a.audience.ids.length)} · {x(t.ann.by(a.author ? staff(a.author) : '—', dateTimeCairo(a.sentAt ?? a.createdAt)))}
+                    {t.audience.summary(a.audience.kind, a.audience.ids.length)} · {x(t.ann.by(a.author ? staff(a.author) : '—', dateTime(a.sentAt ?? a.createdAt)))}
                     {a.sentAt ? ` · ${t.ann.readBy(a.readCount, a.recipients)}` : ''}
                   </span>
                 </div>
@@ -98,7 +98,7 @@ export default function AnnouncementsPage() {
                 <ul className="readers small">
                   {detail.data.reads.map((r: any) => (
                     <li key={r.parent.id}>
-                      <b>{x(r.parent.name)}</b> · <span className="muted">{r.readAt ? x(t.ann.readAt(dateTimeCairo(r.readAt))) : t.ann.notRead}</span>
+                      <b>{x(r.parent.name)}</b> · <span className="muted">{r.readAt ? x(t.ann.readAt(dateTime(r.readAt))) : t.ann.notRead}</span>
                     </li>
                   ))}
                 </ul>

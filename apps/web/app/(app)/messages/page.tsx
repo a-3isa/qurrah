@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { api, blobUrl, dateTimeCairo, post, timeCairo, todayCairo, upload } from '@/lib/api';
+import { api, blobUrl, post, timeCairo, todayCairo, upload } from '@/lib/api';
 import { useAction, useApi, useEvery } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -10,11 +10,11 @@ import { Empty, ErrorNote, PageHead, Tabs } from '@/components/ui';
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Time for today's messages, date and time for older ones. */
-const when = (iso: string) => (new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(iso)) === todayCairo() ? timeCairo(iso) : dateTimeCairo(iso));
+const when = (iso: string, dateTime: (iso: string) => string) => (new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(iso)) === todayCairo() ? timeCairo(iso) : dateTime(iso));
 
 export default function MessagesPage() {
   const { me } = useSession();
-  const { t, x, staff } = useI18n();
+  const { t, x, staff, dateTime } = useI18n();
   const isAdmin = me.role === 'SCHOOL_ADMIN';
   const [scope, setScope] = useState<'mine' | 'school'>('mine');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export default function MessagesPage() {
                   {th.last && <span className="inbox-last">{x(th.last.body)}</span>}
                 </span>
                 <span className="inbox-meta">
-                  {th.last && <span className="small muted num">{when(th.last.createdAt)}</span>}
+                  {th.last && <span className="small muted num">{when(th.last.createdAt, dateTime)}</span>}
                   {th.unread > 0 && <span className="count" aria-label={String(th.unread)}>{th.unread}</span>}
                 </span>
               </button>
@@ -75,7 +75,7 @@ export default function MessagesPage() {
 }
 
 function ThreadView({ id, connected, onBack, onActivity }: { id: string; connected: boolean; onBack: () => void; onActivity: () => void }) {
-  const { t, x, staff } = useI18n();
+  const { t, x, staff, dateTime } = useI18n();
   const header = useApi<any>(`/threads/${id}`);
   const [messages, setMessages] = useState<any[]>([]); // oldest first
   const [more, setMore] = useState(false);
@@ -178,7 +178,7 @@ function ThreadView({ id, connected, onBack, onActivity }: { id: string; connect
             <div key={m.id} className={`bubble${mine ? ' mine' : ''}`}>
               {m.body && <span className="bubble-text">{x(m.body)}</span>}
               {m.hasFile && <button type="button" className="link-btn" onClick={() => void open(m)}>📎 {t.inbox.openFile}</button>}
-              <span className="bubble-meta small num">{when(m.createdAt)}{mine && m.readAt ? ` · ${t.inbox.seen}` : ''}</span>
+              <span className="bubble-meta small num">{when(m.createdAt, dateTime)}{mine && m.readAt ? ` · ${t.inbox.seen}` : ''}</span>
             </div>
           );
         })}

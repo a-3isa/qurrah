@@ -17,7 +17,7 @@ interface Report {
 }
 
 export default function ImportPage() {
-  const { t } = useI18n();
+  const { t, x } = useI18n();
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<Report | null>(null);
@@ -84,7 +84,7 @@ export default function ImportPage() {
             </div>
             {report.errors.length > 0 && (
               <div className="problems">
-                {report.errors.map((e, i) => <div key={i}><span>{t.imp.row(e.row)}</span><span>{e.message}</span></div>)}
+                {report.errors.map((e, i) => <div key={i}><span>{t.imp.row(e.row)}</span><span>{x(e.message)}</span></div>)}
               </div>
             )}
             <div className="row wrap">

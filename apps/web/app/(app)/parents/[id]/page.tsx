@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { dateTimeCairo, post } from '@/lib/api';
+import { post } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -12,7 +12,7 @@ import { RELATIONS } from '@/components/ParentFields';
 export default function ParentPage() {
   const { id } = useParams<{ id: string }>();
   const { me } = useSession();
-  const { t, x, lang } = useI18n();
+  const { t, x, lang, dateTime } = useI18n();
   const isAdmin = me.role === 'SCHOOL_ADMIN';
   const parent = useApi<any>(`/parents/${id}`);
   const students = useApi<any[]>(isAdmin ? '/students?active=true' : null);
@@ -107,9 +107,9 @@ export default function ParentPage() {
               {p.phoneVerifiedAt ? <Pill tone="P" glyph="✓">{t.student.mobileChecked}</Pill> : <Pill tone="L" glyph="!">{t.student.mobileNotChecked}</Pill>}
             </div>
             {me.straps && (
-              <span className="small"><b>{t.parents.consent}: </b>{p.consentAt ? x(t.parents.consentAgreed(dateTimeCairo(p.consentAt))) : t.parents.consentNot}</span>
+              <span className="small"><b>{t.parents.consent}: </b>{p.consentAt ? x(t.parents.consentAgreed(dateTime(p.consentAt))) : t.parents.consentNot}</span>
             )}
-            <span className="small muted">{x(t.parents.addedOn(dateTimeCairo(p.createdAt)))}</span>
+            <span className="small muted">{x(t.parents.addedOn(dateTime(p.createdAt)))}</span>
             {!p.emailVerifiedAt && <p className="small muted" style={{ margin: 0, lineHeight: 1.5 }}>{t.student.signupHelp}</p>}
           </div>
         </Section>

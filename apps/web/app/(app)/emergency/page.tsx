@@ -1,12 +1,12 @@
 'use client';
 import { FormEvent, useState } from 'react';
-import { dateTimeCairo, post } from '@/lib/api';
+import { post } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { Empty, ErrorNote, Field, PageHead, Tag, toast } from '@/components/ui';
 
 export default function EmergencyPage() {
-  const { t, x } = useI18n();
+  const { t, x, dateTime } = useI18n();
   const past = useApi<any[]>('/announcements?priority=EMERGENCY');
   const act = useAction();
   const [title, setTitle] = useState('');
@@ -54,7 +54,7 @@ export default function EmergencyPage() {
             <article key={a.id} className="list-row" style={{ padding: '16px 20px' }}>
               <span className="row wrap"><Tag tone="A">{t.ann.urgent}</Tag><strong>{x(a.title)}</strong></span>
               <span style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{x(a.body)}</span>
-              <span className="small muted">{dateTimeCairo(a.sentAt)} · {t.emg.confirmed(a.acknowledgedCount, a.recipients)}</span>
+              <span className="small muted">{dateTime(a.sentAt)} · {t.emg.confirmed(a.acknowledgedCount, a.recipients)}</span>
             </article>
           ))
         ) : past.data ? (

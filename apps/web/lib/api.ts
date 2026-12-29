@@ -78,12 +78,6 @@ export function timeCairo(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 }
 
-/** Date and time in Cairo, e.g. "1 Oct 07:42". */
-export function dateTimeCairo(iso: string | null | undefined): string {
-  if (!iso) return 'Never';
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
-}
-
 /** Sends a file as multipart form data under the field name "file", with any other fields. */
 export async function upload<T = any>(path: string, file: File, fields: Record<string, string> = {}, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
   const token = getToken();
