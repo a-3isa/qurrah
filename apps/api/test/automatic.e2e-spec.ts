@@ -224,6 +224,17 @@ describe('Automatic attendance (e2e)', () => {
     expect(await toldLeft('admin@auto.eg')).toBe(1);
   });
 
+  it('tells only the school when messages about leaving early are switched off', async () => {
+    const early = (on: boolean) => admin.patch('/api/modules/attendance/features', { features: { leaveEarlyAlerts: on } }).expect(200);
+    await salmaLeavesAgain();
+    await early(false);
+    await app.get(AttendanceEvaluator).tick(new Date(end.getTime() + 5 * MIN));
+    expect(await toldLeft('p201200000002@test.eg')).toBe(0);
+    expect(await toldLeft('admin@auto.eg')).toBe(1);
+    expect(await prisma.attendanceException.count({ where: { studentId: ids.Salma, type: 'LEFT_EARLY' } })).toBe(1);
+    await early(true);
+  });
+
   it('flags low strap batteries once', async () => {
     await send('R204', [{ mac: mac(0), rssi: -60, battery: 12 }]).expect(200);
     const evaluator = app.get(AttendanceEvaluator);
@@ -312,6 +323,9 @@ describe('Automatic attendance (e2e)', () => {
 
   it('validates detection rules', async () => {
     await admin.put('/api/devices/rules', { rules: { room: { presentShare: 2 } } }).expect(400);
+    for (const rules of [{ leftAfterMinutes: 0 }, { gatewayOfflineMinutes: 0 }, { lowBattery: 101 }, { leftAfterMinutes: 'ten' }, { room: { lateAfterMinutes: '5' } }]) {
+      await admin.put('/api/devices/rules', { rules }).expect(400);
+    }
     const res = await admin.put('/api/devices/rules', { rules: { room: { presentShare: 0.8 } } }).expect(200);
     expect(res.body.room.presentShare).toBe(0.8);
   });
@@ -324,5 +338,24 @@ describe('Automatic attendance (e2e)', () => {
     await Promise.all(Array.from({ length: 20 }, () => send('GATE', [{ mac: mac(9), rssi: -60, at: at(-8, 0) }, { mac: mac(9), rssi: -58, at: at(-8, 4) }]).expect(200)));
     expect(await prisma.notification.count({ where: { userId: guardian.id, type: 'attendance.arrived' } })).toBe(1);
     expect(await prisma.gatePresence.count({ where: { studentId: id, arrivedAt: { not: null } } })).toBe(1);
+  });
+
+  it('never moves a band’s last sighting or battery back when an old report arrives late', async () => {
+    const band = async () => {
+      const { lastSeenAt, battery } = await prisma.strap.findFirstOrThrow({ where: { studentId: ids.Salma } });
+      return { at: lastSeenAt!.getTime(), battery };
+    };
+    const now = Date.now();
+    await send('R204', [{ mac: mac(5), rssi: -60, at: now, battery: 90 }]).expect(200);
+    await send('R205', [{ mac: mac(5), rssi: -60, at: now - 20 * MIN, battery: 12 }]).expect(200); // a reader that was offline
+    expect(await band()).toEqual({ at: now, battery: 90 });
+    // A newer report still changes it, and one without a level keeps it.
+    await send('R204', [{ mac: mac(5), rssi: -60, at: now + 1000, battery: 89 }]).expect(200);
+    await send('R204', [{ mac: mac(5), rssi: -60, at: now + 2000 }]).expect(200);
+    expect(await band()).toEqual({ at: now + 2000, battery: 89 });
+    // With no level known yet, an old one is better than none.
+    await prisma.strap.updateMany({ where: { studentId: ids.Salma }, data: { battery: null } });
+    await send('R205', [{ mac: mac(5), rssi: -60, at: now - 10 * MIN, battery: 88 }]).expect(200);
+    expect(await band()).toEqual({ at: now + 2000, battery: 88 });
   });
 });

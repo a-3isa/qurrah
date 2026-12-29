@@ -482,7 +482,7 @@ export const en = {
     crestUpload: 'Upload crest', crestReplace: 'Replace crest', crestRemove: 'Remove', crestSaved: 'Crest updated',
     alwaysOn: 'Always on', inPlan: 'In your plan', notInPlan: 'Not in your plan', needs: (m: string) => `Needs ${m}`, noOptions: 'No options.',
     features: {
-      excelImport: 'Excel import', automatic: 'Automatic attendance (smart bands)', leaveEarlyAlerts: 'Messages when a student leaves early',
+      automatic: 'Automatic attendance (smart bands)', leaveEarlyAlerts: 'Messages when a student leaves early',
       liveMapForParents: 'Live bus map for parents', parentalControls: 'Parental controls', tuitionFees: 'Tuition fees',
       paidActivities: 'Paid activities', reportCards: 'Report cards', clinic: 'Clinic visits', merits: 'Merit points', chat: 'Parent–teacher chat', polls: 'Polls',
       meetings: 'Parent–teacher meetings', trips: 'Trips and permission slips', events: 'Events calendar',
@@ -1061,7 +1061,7 @@ export const ar: Dict = {
     crestUpload: 'رفع الشعار', crestReplace: 'تغيير الشعار', crestRemove: 'إزالة', crestSaved: 'تم تحديث الشعار',
     alwaysOn: 'مفعّل دائمًا', inPlan: 'ضمن باقتكم', notInPlan: 'ليس ضمن باقتكم', needs: (m) => `يحتاج ${m}`, noOptions: 'لا توجد خيارات.',
     features: {
-      excelImport: 'الاستيراد من Excel', automatic: 'الحضور التلقائي (الأساور الذكية)', leaveEarlyAlerts: 'رسائل عند انصراف الطالب مبكرًا',
+      automatic: 'الحضور التلقائي (الأساور الذكية)', leaveEarlyAlerts: 'رسائل عند انصراف الطالب مبكرًا',
       liveMapForParents: 'تتبع الحافلة لأولياء الأمور', parentalControls: 'رقابة أولياء الأمور', tuitionFees: 'المصروفات الدراسية',
       paidActivities: 'الأنشطة المدفوعة', reportCards: 'الشهادات', clinic: 'زيارات العيادة', merits: 'نقاط التميز', chat: 'التواصل بين أولياء الأمور والمعلمين', polls: 'استطلاعات الرأي',
       meetings: 'مقابلات أولياء الأمور', trips: 'الرحلات وموافقات أولياء الأمور', events: 'تقويم الفعاليات',

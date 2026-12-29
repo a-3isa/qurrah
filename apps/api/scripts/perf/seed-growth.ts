@@ -51,7 +51,7 @@ async function seedSchool(k: number, hash: string) {
   });
   await prisma.schoolModule.createMany({
     data: [
-      { schoolId: sid, key: 'core', enabled: true, features: { excelImport: true } },
+      { schoolId: sid, key: 'core', enabled: true, features: {} },
       { schoolId: sid, key: 'attendance', enabled: true, features: { automatic: true, leaveEarlyAlerts: true } },
       { schoolId: sid, key: 'messaging', enabled: true, features: { chat: true, polls: true, meetings: true } },
       { schoolId: sid, key: 'activities', enabled: true, features: { paidActivities: true, trips: true, events: true } },

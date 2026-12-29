@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, HttpCode, Injectable, Logger, On
 import { AttendanceMode, Gateway, GatewayKind, Prisma } from '@prisma/client';
 import { plainToInstance, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, Min, validate, ValidateNested } from 'class-validator';
-import { timingSafeEqual } from 'crypto';
+import { randomUUID, timingSafeEqual } from 'crypto';
 import { connect, MqttClient } from 'mqtt';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications';
@@ -111,7 +111,8 @@ export class IngestService {
     if (latest.size) {
       const values = [...latest].map(([id, l]) => Prisma.sql`(${id}, ${l.seenAt}::timestamptz AT TIME ZONE 'UTC', ${l.battery ?? null}::int)`);
       await this.prisma.$executeRaw`
-        UPDATE "Strap" AS s SET "lastSeenAt" = v.seen, "battery" = COALESCE(v.battery, s."battery")
+        UPDATE "Strap" AS s SET "lastSeenAt" = GREATEST(s."lastSeenAt", v.seen),
+          "battery" = CASE WHEN v.seen < s."lastSeenAt" THEN COALESCE(s."battery", v.battery) ELSE COALESCE(v.battery, s."battery") END
         FROM (VALUES ${Prisma.join(values)}) AS v(id, seen, battery) WHERE s.id = v.id`;
     }
     if (gw.kind === GatewayKind.GATE && rows.length) await this.handleGate(gw, rows);
@@ -261,7 +262,9 @@ export class MqttBridge implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     const url = process.env.MQTT_URL;
     if (!url) return;
-    this.client = connect(url, { username: process.env.MQTT_USERNAME, password: process.env.MQTT_PASSWORD, clientId: `api-${process.pid}` });
+    // Two servers in containers can share a process number, and the broker drops the first of two clients with one name.
+    // The broker asks this API to check the login, so it refuses while the API is starting; mqtt.js would not try again.
+    this.client = connect(url, { username: process.env.MQTT_USERNAME, password: process.env.MQTT_PASSWORD, clientId: `api-${randomUUID()}`, reconnectOnConnackError: true });
     this.client.on('connect', () => {
       this.logger.log(`Connected to ${url}`);
       this.client!.subscribe('$share/api/gw/+/sightings', { qos: 1 });

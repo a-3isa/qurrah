@@ -382,6 +382,9 @@ export class AttendanceEvaluator {
       include: { student: { include: { strap: true, guardians: { where: { restricted: false } } } } },
     });
     if (!candidates.length) return;
+    // The switch is about the message to parents; the school is always told.
+    const attendance = await this.prisma.schoolModule.findUnique({ where: { schoolId_key: { schoolId: school.id, key: 'attendance' } }, select: { features: true } });
+    const tellParents = (attendance?.features as Record<string, boolean> | null)?.leaveEarlyAlerts !== false;
     const admins = await this.prisma.user.findMany({ where: { schoolId: school.id, role: Role.SCHOOL_ADMIN, active: true } });
     for (const c of candidates) {
       const lastSeen = c.student.strap?.lastSeenAt;
@@ -397,7 +400,7 @@ export class AttendanceEvaluator {
           dedupeKey: `LEFT_EARLY:${c.studentId}:${date}`,
         }, tx);
         await this.notifications.notify([
-          ...c.student.guardians.map((g) => ({
+          ...(tellParents ? c.student.guardians : []).map((g) => ({
             schoolId: school.id, userId: g.userId, type: 'attendance.left',
             title: `${name} left school early`, body: `${name} left through the school gate at ${at}. The school has been informed.`,
             data: { studentId: c.studentId, date, time: at },

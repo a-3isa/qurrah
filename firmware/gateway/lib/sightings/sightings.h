@@ -3,6 +3,8 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <map>
 #include <string>
 #include <utility>
@@ -18,8 +20,31 @@ struct Heard {
 
 /** What was heard in the current window: one reading per strap. */
 using Window = std::map<std::string, Heard>;
+
+/** A reading waiting to be sent, in 16 bytes: a full backlog has to fit in the board's memory beside TLS. */
+struct Reading {
+  uint64_t at;
+  uint8_t mac[6];
+  int8_t rssi;
+  int8_t battery;
+};
 /** Readings waiting to be sent, oldest first. */
-using Backlog = std::vector<std::pair<std::string, Heard>>;
+using Backlog = std::vector<Reading>;
+
+inline Reading pack(const std::string& mac, const Heard& heard) {
+  Reading r = {heard.at, {}, static_cast<int8_t>(heard.rssi), static_cast<int8_t>(heard.battery)};
+  unsigned part[6] = {};
+  std::sscanf(mac.c_str(), "%2x:%2x:%2x:%2x:%2x:%2x", &part[0], &part[1], &part[2], &part[3], &part[4], &part[5]);
+  for (int i = 0; i < 6; i++) r.mac[i] = static_cast<uint8_t>(part[i]);
+  return r;
+}
+
+/** A reading's address as it is sent: "DC:0D:30:AA:4A:11". */
+inline std::string macText(const Reading& r) {
+  char text[18];
+  std::snprintf(text, sizeof text, "%02X:%02X:%02X:%02X:%02X:%02X", r.mac[0], r.mac[1], r.mac[2], r.mac[3], r.mac[4], r.mac[5]);
+  return text;
+}
 
 /** Records a reading: the loudest one per strap is kept, and the last battery level it reported. */
 inline void hear(Window& window, const std::string& mac, int rssi, uint64_t at, int battery) {
@@ -49,10 +74,61 @@ inline bool macAllowed(const std::string& mac, const std::string& prefix) {
   return prefix.empty() || mac.rfind(prefix, 0) == 0;
 }
 
-/** Adds a window to the backlog. If more than `max` readings are waiting, the oldest are dropped. */
+/**
+ * Keeps at most two readings per strap per minute: the loudest, and the loudest at least 3 s away from
+ * it, because the server wants two readings that far apart at a gate and one a minute in a room.
+ * Readings without a time are all kept. The order stays the same.
+ */
+inline void thin(Backlog& backlog) {
+  const std::size_t n = backlog.size();
+  std::vector<bool> keep(n, false), done(n, false);
+  for (std::size_t i = 0; i < n; i++) {
+    if (done[i]) continue;
+    const uint64_t at = backlog[i].at;
+    if (at == 0) {
+      keep[i] = true;
+      continue;
+    }
+    const uint64_t start = at - at % 60000;
+    auto same = [&](std::size_t j) {
+      const uint64_t t = backlog[j].at;
+      return t >= start && t < start + 60000 && std::memcmp(backlog[j].mac, backlog[i].mac, sizeof backlog[i].mac) == 0;
+    };
+    std::size_t best = i, second = n;
+    for (std::size_t j = i; j < n; j++) {
+      if (!same(j)) continue;
+      done[j] = true;
+      if (backlog[j].rssi > backlog[best].rssi) best = j;
+    }
+    const uint64_t top = backlog[best].at;
+    for (std::size_t j = i; j < n; j++) {
+      if (!same(j)) continue;
+      const uint64_t t = backlog[j].at;
+      if ((t > top ? t - top : top - t) < 3000) continue;
+      if (second == n || backlog[j].rssi > backlog[second].rssi) second = j;
+    }
+    keep[best] = true;
+    if (second < n) keep[second] = true;
+  }
+  std::size_t kept = 0;
+  for (std::size_t i = 0; i < n; i++) {
+    if (!keep[i]) continue;
+    if (kept != i) backlog[kept] = std::move(backlog[i]);
+    kept++;
+  }
+  backlog.erase(backlog.begin() + static_cast<std::ptrdiff_t>(kept), backlog.end());
+}
+
+/**
+ * Adds a window to the backlog, which never holds more than `max` readings (so memory reserved for `max` is
+ * enough). When it is full it is thinned, and if that isn't enough, the oldest are dropped.
+ */
 inline void addToBacklog(Backlog& backlog, const Window& taken, std::size_t max) {
-  for (const auto& reading : taken) backlog.push_back(reading);
-  if (backlog.size() > max) backlog.erase(backlog.begin(), backlog.begin() + static_cast<std::ptrdiff_t>(backlog.size() - max));
+  if (backlog.size() + taken.size() > max) thin(backlog);
+  for (const auto& reading : taken) {
+    if (backlog.size() >= max) backlog.erase(backlog.begin());
+    backlog.push_back(pack(reading.first, reading.second));
+  }
 }
 
 /**

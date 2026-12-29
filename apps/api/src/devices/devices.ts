@@ -171,11 +171,13 @@ export class DevicesService {
 
   async setRules(user: AuthUser, schoolId: string, rules: Record<string, unknown>) {
     const merged = rulesFor(rules);
-    const bad =
-      merged.room.presentShare <= 0 || merged.room.presentShare > 1 ||
-      merged.room.lateAfterMinutes < 0 || merged.gate.minSeconds < 0 ||
-      [merged.gate.minRssi, merged.room.minRssi].some((r) => typeof r !== 'number' || r > 0 || r < -120);
-    if (bad) throw new BadRequestException('Those rules are out of range.');
+    const between = (v: unknown, from: number, to: number) => typeof v === 'number' && v >= from && v <= to;
+    const whole = (v: unknown, from: number, to: number) => Number.isInteger(v) && between(v, from, to);
+    const ok =
+      between(merged.room.presentShare, 0.01, 1) && whole(merged.room.lateAfterMinutes, 0, 120) && between(merged.gate.minSeconds, 0, 60) &&
+      whole(merged.leftAfterMinutes, 1, 120) && whole(merged.gatewayOfflineMinutes, 1, 120) && whole(merged.lowBattery, 0, 100) &&
+      [merged.gate.minRssi, merged.room.minRssi].every((r) => between(r, -120, 0));
+    if (!ok) throw new BadRequestException('Those rules are out of range.');
     await this.prisma.school.update({ where: { id: schoolId }, data: { detection: merged as unknown as Prisma.InputJsonValue } });
     await this.audit.log(user, 'detection.rules', 'school', schoolId, merged as unknown as Prisma.InputJsonValue);
     return merged;
