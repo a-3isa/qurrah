@@ -406,7 +406,7 @@ const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
   [/^(.+) left early$/, (_, who) => `انصراف مبكر: ${who}`],
   [/^Went out through the gate at (\d\d:\d\d) without a dismissal\.$/, (_, at) => `انصراف من البوابة الساعة ${at} دون إذن انصراف.`],
   [/^New message from (.+) about (.+)$/, (_, sender, child) => `رسالة جديدة من ${sender} بخصوص ${child}`],
-  [/^(.+?)(?: \((.+?)\))? didn’t come to school and the parents (said they don’t know where the child is|didn’t answer within (\d+) minutes)\. Call the parents to find out where (.+?) is: (.+)\.$/, (_, who, cls, _why, mins, first, calls) => `${who}${cls ? ` (${cls})` : ''}: غياب عن المدرسة، ${mins ? `ولم يرد أولياء الأمور خلال ${arN(+mins, 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}` : 'وأفاد أولياء الأمور بأنهم لا يعلمون مكان وجود الطالب'}. يُرجى الاتصال بأولياء الأمور لمعرفة مكان وجود ${first}: ${calls === 'no number on file' ? 'لا يوجد رقم مسجّل' : calls}.`],
+  [/^(.+?)(?: \((.+?)\))? didn’t come to school and the parents (said they don’t know where the child is|didn’t answer within (\d+) minutes)\. Call the parents to find out where (.+?) is: (.+?)\.( A parent has since replied that they know about it\.)?$/, (_, who, cls, _why, mins, first, calls, knows) => `${who}${cls ? ` (${cls})` : ''}: غياب عن المدرسة، ${mins ? `ولم يرد أولياء الأمور خلال ${arN(+mins, 'دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة')}` : 'وأفاد أولياء الأمور بأنهم لا يعلمون مكان وجود الطالب'}. يُرجى الاتصال بأولياء الأمور لمعرفة مكان وجود ${first}: ${calls === 'no number on file' ? 'لا يوجد رقم مسجّل' : calls}.${knows ? ' وقد أفاد أحد أولياء الأمور لاحقًا بأنه على علم بالغياب.' : ''}`],
 ];
 export function serverTextAr(s: string): string {
   for (const [re, f] of SERVER_AR) {

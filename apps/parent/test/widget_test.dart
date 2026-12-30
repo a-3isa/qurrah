@@ -33,8 +33,8 @@ MockClient school({bool straps = false, bool consented = true, bool arrived = tr
     '/parent/children': [
       {'id': 's1', 'firstName': 'Salma', 'lastName': 'Gamal', 'class': {'id': 'c1', 'name': '4-A'}},
     ],
-    '/parent/children/s1/today': {
-      'date': today,
+    '/parent/children/s1/today': (http.Request req) => <String, Object?>{
+      'date': req.url.queryParameters['date'], // the server answers for the day asked
       'arrivedAt': arrived ? '${today}T04:42:00.000Z' : null,
       'leftAt': null,
       'place': null,
@@ -272,6 +272,34 @@ void main() {
     await dayWith(tester, {'excuse': {'id': 'x', 'status': 'REJECTED', 'reason': 'SICK', 'decisionNote': 'We need a doctor’s note.'}});
     expect(find.textContaining('did not accept the excuse. We need a doctor’s note.'), findsOneWidget);
     expect(find.text('Send a new excuse'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a refused excuse doesn’t hide the question when the child didn’t come', (tester) async {
+    const refused = {'id': 'x', 'status': 'REJECTED', 'reason': 'FAMILY', 'decisionNote': 'Exams that day.'};
+    await dayWith(tester, {'excuse': refused, 'check': {'askedAt': '2026-10-01T05:00:00.000Z', 'answer': null, 'alerted': false}});
+    expect(find.text('Yes, I know'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await dayWith(tester, {'excuse': refused, 'check': {'askedAt': '2026-10-01T05:00:00.000Z', 'answer': 'KNOWS', 'alerted': false}});
+    expect(find.text('Yes, I know'), findsNothing);
+    expect(find.text('Send a new excuse'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('yesterday’s day is never shown as today', (tester) async {
+    clock = () => DateTime.utc(2026, 10, 1, 7);
+    addTearDown(() => clock = DateTime.now);
+    var online = true;
+    final server = school();
+    await start(tester, {'lang': 'en', 'token': 't'}, MockClient((req) async => online ? http.Response.fromStream(await server.send(http.Request(req.method, req.url))) : throw http.ClientException('offline')));
+    expect(find.text('Math'), findsOneWidget);
+    // The app stayed open overnight and wakes up without a connection.
+    online = false;
+    clock = () => DateTime.utc(2026, 10, 2, 4);
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(find.text('Math'), findsNothing);
+    expect(find.text('Today’s lessons'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -1790,6 +1818,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Ms. Hana Nabil'), findsOneWidget); // the conversation's header
         expect(log.where((l) => l.startsWith('POST /notifications/n9/read')), hasLength(1));
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('a tap on a push about the child’s day closes the conversation left open on top of it', (tester) async {
+        await open(tester);
+        push.tap({'type': 'message.new', 'threadId': 'th1', 'studentId': 's1'});
+        await tester.pumpAndSettle();
+        expect(find.text('Today’s lessons'), findsNothing);
+        push.tap({'type': 'attendance.absentCheck', 'studentId': 's1'});
+        await tester.pumpAndSettle();
+        expect(find.text('Today’s lessons'), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       });
 

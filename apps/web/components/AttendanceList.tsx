@@ -179,7 +179,7 @@ export function AttendanceList({ classId, periodId, date, crumb, onUnsaved }: { 
                     role="radio"
                     className={`mark s-${c}`}
                     aria-checked={now === c}
-                    disabled={!r.canEdit}
+                    disabled={!r.canEdit || save.busy} // a tap made while saving would be lost when the answer comes back
                     onClick={() => { touchedOnce.current = true; setChosen({ ...chosen, [s.id]: c }); }}
                   >
                     <span className="glyph" aria-hidden="true">{STATUS_GLYPH[c]}</span>

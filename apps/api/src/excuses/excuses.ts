@@ -152,13 +152,17 @@ export class ExcusesService {
     const student = await this.ownChild(user.id, studentId);
     const notice = await this.prisma.absenceNotice.findUnique({ where: { studentId_date: { studentId, date: dbDate(dto.date) } } });
     if (!notice) throw new NotFoundException('There is nothing to answer for that day.');
-    if (notice.answer) return { answer: notice.answer, alerted: !!notice.alertedAt };
+    if (notice.answer) {
+      if (dto.knows) await this.noteOnAlerts(student.schoolId, studentId, dto.date, dto.date);
+      return { answer: notice.answer, alerted: !!notice.alertedAt };
+    }
     const answer = dto.knows ? AbsenceAnswer.KNOWS : AbsenceAnswer.DOESNT_KNOW;
     // "No" and its alert are saved together: a "No" on its own would stop the 15-minute check without telling anyone.
     const raised = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.absenceNotice.updateMany({ where: { studentId, date: notice.date, answer: null }, data: { answer, answeredAt: now, answeredById: user.id } });
       return count && !dto.knows ? this.raiseAlert(studentId, dto.date, 'UNKNOWN', now, tx) : false;
     });
+    if (dto.knows) await this.noteOnAlerts(student.schoolId, studentId, dto.date, dto.date);
     return { answer, alerted: raised || !!notice.alertedAt };
   }
 
@@ -412,12 +416,14 @@ export class ExcusesService {
       const zone = new Map(schools.map((s) => [s.id, s.timezone]));
       const byId = new Map(students.map((s) => [s.id, s]));
       const closed = turnedUp.map(({ e, seen }) => ({ e, time: localParts(seen, zone.get(e.schoolId)!).time }));
+      // "Has arrived" is only true today: correcting an earlier day's register closes its alert without a message.
+      const isToday = (e: { schoolId: string; date: Date }) => isoDate(e.date) === localParts(now, zone.get(e.schoolId)!).date;
       await this.prisma.$executeRaw`
         UPDATE "AttendanceException" AS x SET "status" = 'RESOLVED', "resolvedAt" = (${now}::timestamptz AT TIME ZONE 'UTC'), "note" = v.note
         FROM (VALUES ${Prisma.join(closed.map(({ e, time }) => Prisma.sql`(${e.id}, ${`Closed automatically: the student arrived at school at ${time}.`})`))}) AS v(id, note)
         WHERE x.id = v.id`;
       await this.notifications.notify(
-        closed.filter(({ e }) => !toldByGate.has(atSchoolKey(e.studentId!, e.date))).flatMap(({ e, time }) => {
+        closed.filter(({ e }) => isToday(e) && !toldByGate.has(atSchoolKey(e.studentId!, e.date))).flatMap(({ e, time }) => {
           const student = byId.get(e.studentId!);
           return (student?.guardians ?? []).map((g) => ({
             schoolId: e.schoolId, userId: g.userId, type: 'attendance.arrived', title: `${student!.firstName} has arrived at school`,

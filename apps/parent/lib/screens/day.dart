@@ -82,6 +82,8 @@ class _DayTabState extends State<DayTab> {
     final c = context.c;
     final data = widget.data;
     final kids = data.children;
+    // An app left open overnight still holds yesterday's day until the new one loads: never show it as today.
+    final day = _day?['date'] == todayCairo() ? _day : null;
 
     if (!data.loaded) return const Center(child: CircularProgressIndicator());
 
@@ -126,8 +128,8 @@ class _DayTabState extends State<DayTab> {
             const SizedBox(height: 14),
           ],
           if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 14)],
-          if (_day == null && kids.isNotEmpty && _error == null) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
-          if (_day != null) ..._dayView(context, _day!),
+          if (day == null && kids.isNotEmpty && _error == null) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+          if (day != null) ..._dayView(context, day),
         ],
       ),
     );
@@ -166,17 +168,10 @@ class _DayTabState extends State<DayTab> {
       }
     }
 
-    Widget? notice;
-    if (excuse != null) {
-      final status = excuse['status'] as String;
-      final why = (excuse['decisionNote'] as String?)?.trim();
-      notice = switch (status) {
-        'APPROVED' => Notice(title: s.excuseAccepted, fg: c.pFg, bg: c.pBg),
-        'REJECTED' => Notice(title: s.excuseRejected(why == null || why.isEmpty ? null : why), fg: c.aFg, bg: c.aBg, actions: [FilledButton(onPressed: writeExcuse, child: Text(s.sendNewExcuse))]),
-        _ => Notice(title: s.excusePending(name), fg: c.eFg, bg: c.eBg),
-      };
-    } else if (check != null) {
-      notice = switch (answer) {
+    final notices = <Widget>[];
+    // An excuse refused before the child didn't come covers nothing, so the question is asked above it.
+    if (check != null && (excuse == null || (excuse['status'] == 'REJECTED' && answer != 'KNOWS'))) {
+      notices.add(switch (answer) {
         null => Notice(
             title: s.didntCome(name, gender),
             text: '${s.doYouKnow} ${s.asked15}',
@@ -186,9 +181,18 @@ class _DayTabState extends State<DayTab> {
           ),
         'KNOWS' => Notice(title: s.pleaseExcuse, fg: c.lFg, bg: c.lBg, actions: [FilledButton(onPressed: writeExcuse, child: Text(s.sendExcuse))]),
         _ => Notice(title: s.schoolWillCall, fg: c.aFg, bg: c.aBg),
-      };
+      });
     }
-    return [if (notice != null) ...[notice, const SizedBox(height: 14)]];
+    if (excuse != null) {
+      final status = excuse['status'] as String;
+      final why = (excuse['decisionNote'] as String?)?.trim();
+      notices.add(switch (status) {
+        'APPROVED' => Notice(title: s.excuseAccepted, fg: c.pFg, bg: c.pBg),
+        'REJECTED' => Notice(title: s.excuseRejected(why == null || why.isEmpty ? null : why), fg: c.aFg, bg: c.aBg, actions: [FilledButton(onPressed: writeExcuse, child: Text(s.sendNewExcuse))]),
+        _ => Notice(title: s.excusePending(name), fg: c.eFg, bg: c.eBg),
+      });
+    }
+    return [for (final n in notices) ...[n, const SizedBox(height: 14)]];
   }
 
   /// Where the excuses sent for this child are, as a row that looks like a link, after the day itself.

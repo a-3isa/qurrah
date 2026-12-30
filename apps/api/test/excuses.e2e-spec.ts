@@ -8,6 +8,7 @@ import { AuthUser } from '../src/auth/auth.decorators';
 import { NotificationsService } from '../src/notifications/notifications';
 import { ExcusesService, ALERT_AFTER_MINUTES } from '../src/excuses/excuses';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { zonedTime } from '../src/common/time';
 
 const shift = (d: string, days: number) => new Date(Date.parse(`${d}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 const MIN = 60_000;
@@ -127,6 +128,13 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
       await rania.post(`/api/parent/children/${ids.Ali}/absence-check`, { date: today, knows: true }).expect(201);
       const e = await prisma.attendanceException.findFirstOrThrow({ where: { schoolId, studentId: ids.Ali, type: 'ABSENT_UNKNOWN' } });
       expect(e.status).toBe('OPEN');
+      expect(e.message).toContain('A parent has since replied that they know about it.');
+    });
+
+    it('a “Yes” after the other parent said “No” is noted on the alert too, once', async () => {
+      for (let i = 0; i < 2; i++) await nadia.post(`/api/parent/children/${ids.Omar}/absence-check`, { date: today, knows: true }).expect(201);
+      const e = await prisma.attendanceException.findFirstOrThrow({ where: { schoolId, studentId: ids.Omar, type: 'ABSENT_UNKNOWN' } });
+      expect(e.message.match(/A parent has since replied/g)).toHaveLength(1);
     });
 
     it('the alert closes by itself when the child turns up, and the parent is told', async () => {
@@ -333,7 +341,7 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
     });
   });
 
-  describe('when saving the messages fails half way', () => {
+  describe('with a child of their own', () => {
     const child = async (code: string, name: string) => {
       const email = `${code.toLowerCase()}@ex.test.eg`;
       const id = (await admin.post('/api/students', { ...(await kid(admin)), code, firstName: name, lastName: 'Test', classId, parent: { relation: 'MOTHER', name: 'Mother', email, password: 'parent-pass' } }).expect(201)).body.id as string;
@@ -342,6 +350,37 @@ describe('Excuses and the “didn’t come” check (e2e)', () => {
     const failOnce = () => jest.spyOn(app.get(NotificationsService), 'notify').mockRejectedValueOnce(new Error('database down'));
     const urgent = (name: string) => prisma.notification.count({ where: { schoolId, type: 'attendance.urgentAbsence', title: { contains: name } } });
     afterEach(() => jest.restoreAllMocks());
+
+    it('asks about a child whose excuse was refused before the notice time, but not when it was refused later', async () => {
+      const early = await child('X30', 'Tamer');
+      const late = await child('X31', 'Farida');
+      const noticeAt = zonedTime(today, '00:00', 'Africa/Cairo').getTime(); // this school's notice time
+      for (const [c, decidedAt] of [[early, noticeAt - MIN], [late, noticeAt + MIN]] as const) {
+        await prisma.excuse.create({
+          data: { schoolId, studentId: c.id, submittedById: c.parentId, fromDate: new Date(`${today}T00:00:00Z`), toDate: new Date(`${today}T00:00:00Z`), reason: 'FAMILY', status: 'REJECTED', decidedAt: new Date(decidedAt), decisionNote: 'Exams that day.' },
+        });
+        await mark(c.id, 'ABSENT');
+      }
+      await svc().sendAbsenceNotices();
+      expect(await titles(early.parent)).toContain('attendance.absentCheck: Tamer didn’t come to school today');
+      expect(await titles(late.parent)).not.toContain('attendance.absentCheck: Farida didn’t come to school today');
+    });
+
+    it('correcting an earlier day closes its alerts without telling the parents the child is there now', async () => {
+      const { id, parent } = await child('X32', 'Ziad');
+      const date = new Date(`${yesterday}T00:00:00Z`);
+      await mark(id, 'ABSENT', yesterday);
+      await prisma.attendanceException.createMany({
+        data: [
+          { schoolId, studentId: id, date, type: 'ABSENT_UNKNOWN', message: 'Where is Ziad?', dedupeKey: `t-unknown:${id}` },
+          { schoolId, studentId: id, date, periodId, type: 'NOT_IN_CLASS', message: 'Not in the lesson.', dedupeKey: `t-lesson:${id}` },
+        ],
+      });
+      await mark(id, 'PRESENT', yesterday);
+      await excuses().checkAlerts();
+      expect(await prisma.attendanceException.count({ where: { studentId: id, status: 'OPEN' } })).toBe(0);
+      expect(await titles(parent)).toEqual([]);
+    });
 
     it('asks the parents, and later alerts the school, on the next run and once', async () => {
       const { id, parentId } = await child('X20', 'Hadi');
