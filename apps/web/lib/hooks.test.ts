@@ -73,4 +73,31 @@ describe('useApi', () => {
     expect(result.current.loading).toBe(false);
     answer = {};
   });
+
+  it('shows nothing of the old address once it changes, also when the new one fails', async () => {
+    api.mockImplementation(async (path: string) => {
+      if (path === '/timetable?classId=b') throw new Error('No connection');
+      return ['lesson of a'];
+    });
+    const { result, rerender } = renderHook(({ path }: { path: string | null }) => useApi(path), { initialProps: { path: '/timetable?classId=a' as string | null } });
+    await act(async () => {});
+    expect(result.current.data).toEqual(['lesson of a']);
+
+    rerender({ path: '/timetable?classId=b' });
+    expect(result.current).toMatchObject({ data: null, loading: true });
+    await act(async () => {});
+    expect(result.current).toMatchObject({ data: null, loading: false, error: 'No connection' });
+
+    rerender({ path: null });
+    expect(result.current).toMatchObject({ data: null, loading: false, error: null });
+  });
+
+  it('keeps the data on screen while the same address is asked again', async () => {
+    api.mockResolvedValueOnce(['first']);
+    const { result } = renderHook(() => useApi('/today'));
+    await act(async () => {});
+    api.mockImplementation(() => new Promise(() => {}));
+    act(() => void result.current.reload());
+    expect(result.current).toMatchObject({ data: ['first'], loading: true });
+  });
 });
