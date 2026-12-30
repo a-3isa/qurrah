@@ -15,18 +15,31 @@ export class AuditService {
   }
 }
 
+/** The kinds of change behind each tab of the Activity log, by the first part of their action; the rest is setup. */
+const ATTENDANCE = ['attendance', 'exception', 'excuse'];
+const PEOPLE = ['student', 'guardian', 'staff', 'parent'];
+
+function inArea(area?: string): Prisma.AuditLogWhereInput {
+  const of = (kinds: string[]) => ({ OR: kinds.map((k) => ({ action: { startsWith: `${k}.` } })) });
+  if (area === 'attendance') return of(ATTENDANCE);
+  if (area === 'people') return of(PEOPLE);
+  if (area === 'setup') return { NOT: of([...ATTENDANCE, ...PEOPLE]) };
+  return {};
+}
+
 @Controller('audit')
 export class AuditController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Roles(Role.SCHOOL_ADMIN)
   @Get()
-  /** The latest changes, each with who made it (`actor` is null when no one is recorded). */
-  async list(@SchoolId() schoolId: string, @Query('entity') entity?: string) {
+  /** 200 changes, the latest first, each with who made it (`actor` is null when no one is recorded). `before` is the id of the last one shown. */
+  async list(@SchoolId() schoolId: string, @Query('entity') entity?: string, @Query('area') area?: string, @Query('before') before?: string) {
     const rows = await this.prisma.auditLog.findMany({
-      where: { schoolId, ...(entity ? { entity } : {}) },
-      orderBy: { createdAt: 'desc' },
+      where: { schoolId, ...(entity ? { entity } : {}), ...inArea(area) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 200,
+      ...(before ? { cursor: { id: before }, skip: 1 } : {}),
     });
     const ids = [...new Set(rows.map((r) => r.actorId).filter((id): id is string => !!id))];
     const users = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, honorific: true, role: true } });
