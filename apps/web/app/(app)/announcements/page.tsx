@@ -11,6 +11,11 @@ import { Empty, ErrorNote, Field, PageHead, Tabs, Tag, toast } from '@/component
 type Tab = 'SENT' | 'DRAFT';
 const MAX_BYTES = 5 * 1024 * 1024;
 
+/** Asks "Send to N parents?" with a number counted now. If it can't be counted, it throws and nothing is sent. */
+async function confirmed(audience: Audience, question: (parents: number) => string) {
+  return window.confirm(question((await post('/announcements/preview', { audience })).parents));
+}
+
 export default function AnnouncementsPage() {
   const { me } = useSession();
   const { t, x, staff, dateTime } = useI18n();
@@ -30,22 +35,13 @@ export default function AnnouncementsPage() {
     }
   }
 
-  async function send(id: string) {
-    const a = list.data?.find((r) => r.id === id);
-    let parents = 0;
-    if (a) {
-      try {
-        parents = (await post('/announcements/preview', { audience: a.audience })).parents;
-      } catch {
-        /* the send below says what is wrong */
-      }
-    }
-    if (!window.confirm(t.ann.confirmSend(parents))) return;
-    const sent = await act.run(async () => {
-      const res = await post(`/announcements/${id}/send`);
+  async function send(a: any) {
+    await act.run(async () => {
+      if (!(await confirmed(a.audience, t.ann.confirmSend))) return;
+      const res = await post(`/announcements/${a.id}/send`);
       toast(t.ann.sentToast(res.recipients));
+      await list.reload();
     });
-    if (sent) await list.reload();
   }
 
   async function openFile(id: string) {
@@ -89,7 +85,7 @@ export default function AnnouncementsPage() {
                     <>
                       <button type="button" className="btn small" onClick={() => setEditing(a)}>{t.ann.edit}</button>
                       <button type="button" className="btn small" disabled={act.busy} onClick={() => void removeDraft(a.id)}>{t.ann.delete}</button>
-                      <button type="button" className="btn primary small" disabled={act.busy} onClick={() => void send(a.id)}>{t.ann.sendNow}</button>
+                      <button type="button" className="btn primary small" disabled={act.busy} onClick={() => void send(a)}>{t.ann.sendNow}</button>
                     </>
                   )}
                 </div>
@@ -143,16 +139,18 @@ function Editor({ draft, teacher, onClose, onSaved }: { draft: any | null; teach
   const savedId = useRef<string | null>(draft?.id ?? null);
 
   async function save(sendNow: boolean) {
-    if (sendNow && reach !== null && !window.confirm(t.ann.confirmSend(reach))) return;
     let sentTo: number | null = null;
+    let cancelled = false;
     const ok = await act.run(async () => {
+      cancelled = sendNow && !(await confirmed(audience, t.ann.confirmSend));
+      if (cancelled) return;
       const payload = { title: title.trim(), body: body.trim(), audience };
       const id: string = (savedId.current ? await patch(`/announcements/${savedId.current}`, payload) : await post('/announcements', payload)).id;
       savedId.current = id;
       if (file) await upload(`/announcements/${id}/file`, file, {}, 'PUT');
       if (sendNow) sentTo = (await post(`/announcements/${id}/send`)).recipients;
     });
-    if (ok) await onSaved(sentTo);
+    if (ok && !cancelled) await onSaved(sentTo);
   }
 
   const ready = title.trim() && body.trim() && (audience.kind === 'SCHOOL' || audience.ids.length > 0);

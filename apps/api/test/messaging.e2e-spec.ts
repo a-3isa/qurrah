@@ -320,6 +320,11 @@ describe('Messaging (e2e)', () => {
       expect((await admin.get(`/api/threads/${id.thread}/messages`).expect(200)).body).toHaveLength(2);
       expect((await admin.get(`/api/threads/${id.thread}`).expect(200)).body.canReply).toBe(false);
       await admin.post(`/api/threads/${id.thread}/messages`, { body: 'Chiming in' }).expect(403);
+      // Looking is not reading: the teacher still sees it as unread, and the parent doesn't see "Seen".
+      await p1.post(`/api/threads/${id.thread}/messages`, { body: 'One more question' }).expect(201);
+      expect((await admin.post(`/api/threads/${id.thread}/read`).expect(201)).body).toEqual({ read: 0 });
+      expect((await t1.get('/api/threads/unread-count').expect(200)).body.count).toBe(1);
+      expect((await t1.post(`/api/threads/${id.thread}/read`).expect(201)).body).toEqual({ read: 1 });
       expect((await admin.get('/api/threads?scope=school').expect(200)).body).toHaveLength(1);
       await t1.get('/api/threads?scope=school').expect(403);
       expect((await t2.get('/api/threads').expect(200)).body).toHaveLength(0);
@@ -354,6 +359,16 @@ describe('Messaging (e2e)', () => {
       const toTeachers = threads.filter((t: any) => t.parent.name === 'Hoda' && [id.t1, id.ht].includes(t.staff.id));
       expect(toTeachers).toHaveLength(2);
       for (const t of toTeachers) expect(t.last).toEqual(expect.objectContaining({ body: `Hello ${t.staff.id}`, mine: false }));
+    });
+
+    it('keeps one message when the same text is sent again straight away', async () => {
+      const send = (c: Client, body: string) => c.post(`/api/threads/${id.thread}/messages`, { body }).expect(201);
+      const first = (await send(t1, 'See you on Sunday.')).body;
+      expect((await send(t1, 'See you on Sunday.')).body.id).toBe(first.id);
+      // The same words are a new message after an answer, or from the other side.
+      const answer = (await send(p1, 'See you on Sunday.')).body;
+      expect(answer.id).not.toBe(first.id);
+      expect((await send(t1, 'See you on Sunday.')).body.id).not.toBe(first.id);
     });
 
     it('checks what is sent', async () => {

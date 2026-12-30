@@ -15,6 +15,10 @@ abstract class ChatSocket {
   /// Whether the live connection is up (it reconnects by itself).
   bool get connected;
   Stream<bool> get connection;
+
+  /// Hangs up while the app is in the background, so the server sends a notification instead, and connects again after.
+  void pause();
+  void resume();
   void dispose();
 }
 
@@ -50,6 +54,10 @@ class _LiveChatSocket implements ChatSocket {
   bool get connected => _up;
   @override
   Stream<bool> get connection => _connection.stream;
+  @override
+  void pause() => _socket.disconnect();
+  @override
+  void resume() => _socket.connect();
 
   @override
   void dispose() {
@@ -70,6 +78,10 @@ class NoChatSocket implements ChatSocket {
   bool get connected => false;
   @override
   Stream<bool> get connection => const Stream.empty();
+  @override
+  void pause() {}
+  @override
+  void resume() {}
   @override
   void dispose() {}
 }

@@ -109,7 +109,8 @@ export class NotificationsService {
           token: t.token,
           title: (lang === 'ar' ? school?.nameAr : null) || school?.name || 'School',
           body: text ?? n.title,
-          data: { type: n.type, notificationId: n.id, ...Object.fromEntries(Object.entries(data).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, String(v)])) },
+          // Firebase keeps the name "from" for itself and refuses a message that uses it; the app opens the screen without it.
+          data: { type: n.type, notificationId: n.id, ...Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== 'from' && ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, String(v)])) },
         });
       }
     }

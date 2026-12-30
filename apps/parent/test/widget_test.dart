@@ -87,6 +87,11 @@ class FakeChatSocket implements ChatSocket {
   bool get connected => true;
   @override
   Stream<bool> get connection => _connection.stream;
+  final calls = <String>[];
+  @override
+  void pause() => calls.add('pause');
+  @override
+  void resume() => calls.add('resume');
   @override
   void dispose() {}
 }
@@ -630,6 +635,16 @@ void main() {
       socket.pushRead({'threadId': 'th1', 'readerId': 't1', 'at': at});
       await tester.pumpAndSettle();
       expect(find.textContaining('Seen'), findsWidgets);
+
+      // In the background the app hangs up, so the server sends a push for the next message.
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      expect(socket.calls, ['pause']);
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      expect(socket.calls, ['pause', 'resume']);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -1618,6 +1633,7 @@ void main() {
     testWidgets('nobody is registered before signing in', (tester) async {
       await start(tester, {'lang': 'en'});
       expect(push.started, isEmpty);
+      expect(push.stopped, 1); // finishes a sign-out that had no connection
     });
 
     testWidgets('switching language tells the server, so pushes are worded in it', (tester) async {
@@ -1727,6 +1743,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(refused, greaterThan(0)); // the app did ask, and was refused
       expect(find.text('Sign in'), findsWidgets); // not the old screen under a banner
+      expect(push.stopped, 1); // and the phone stops ringing for that parent
       await tester.pumpWidget(const SizedBox());
     });
 

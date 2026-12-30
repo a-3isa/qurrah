@@ -4,7 +4,7 @@ Parents' phones are rung through Firebase Cloud Messaging. This is how it is set
 
 ## How it works
 
-1. The parent app asks the parent's permission, gets this phone's address from Firebase, and tells the server (`POST /api/notifications/devices`) with the app's language. It does this again at every start, when Firebase changes the address, and when the parent switches language. Signing out forgets the phone.
+1. The parent app asks the parent's permission, gets this phone's address from Firebase, and tells the server (`POST /api/notifications/devices`) with the app's language. It does this again at every start, when Firebase changes the address, and when the parent switches language. If that fails on a weak signal, it tries again when the parent comes back to the app. Signing out forgets the phone, on the server and at Firebase; without a connection, the app finishes this at its next start.
 2. Every notification the system writes is saved first. Once a minute the server (`NotificationsService.flush`) sends the unsent ones to each parent's phones, worded in the language that phone's app is in, and agreeing with the child's gender in Arabic. The wording is in `apps/api/src/notifications/push-text.ts` and says the same as the app's own list (`S.notification` in `apps/parent/lib/strings.dart`): change both together.
 3. A phone that no longer has the app is forgotten. A notification that fails because Firebase can't be reached is tried again, and let go after a day. Staff get no push (they have no app).
 
