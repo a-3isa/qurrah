@@ -11,10 +11,19 @@ export function useApi<T = any>(path: string | null) {
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   // Only the latest request may set the data: an older one that answers late would show stale results.
   const latest = useRef(0);
+  // Another class, term or date starts empty: the old one's data must never show, or be acted on, under the new name.
+  const [shownPath, setShownPath] = useState(path);
+  if (shownPath !== path) {
+    setShownPath(path);
+    setData(null);
+    setLoadedAt(null);
+    setError(null);
+    setLoading(!!path);
+  }
 
   const reload = useCallback(async () => {
-    if (!path) return;
     const call = ++latest.current;
+    if (!path) return;
     setLoading(true);
     try {
       const next = await api<T>(path);

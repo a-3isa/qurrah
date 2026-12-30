@@ -123,19 +123,17 @@ describe('Excel import (e2e)', () => {
     expect(await prisma.user.count({ where: { email: 'salma@example.com' } })).toBe(1);
   });
 
-  it('finds parents’ clashing mobiles and emails in the preview, before anything is written', async () => {
+  it('finds parents’ clashing emails in the preview, before anything is written, and lets parents share a mobile', async () => {
     const header = ['Student code', 'First name', 'Last name', 'Class', 'Mother name', 'Mother email', 'Mother mobile', 'Father name', 'Father email', 'Father mobile'];
     const file = await sheet([
-      ['1010', 'Adam', 'Ali', '4-A', 'Hala', 'hala@example.com', '+201001234567'], // Nadia's, from the first import
+      ['1010', 'Adam', 'Ali', '4-A', 'Hala', 'hala@example.com', '+201001234567'], // Nadia's, from the first import: may be shared
       ['1011', 'Sara', 'Ali', '4-A', 'Rasha', 'rasha@example.com', '+20 144 100 0001'],
-      ['1012', 'Omar', 'Zaki', '4-A', 'Heba', 'heba.z@example.com', '+201441000001'], // Rasha's, one row up
+      ['1012', 'Omar', 'Zaki', '4-A', 'Heba', 'heba.z@example.com', '+201441000001'], // Rasha's, one row up: may be shared
       ['1013', 'Lina', 'Adel', '4-A', 'Mai', 'family@example.com', undefined, 'Adel', 'Family@example.com'],
       ['1014', 'Ziad', 'Ali', '4-A', 'Rasha', 'Rasha@example.com', '+201441000001'], // the same mother twice is fine
       ['1001', 'Layla', 'Hussein', '4-A', 'Nadia', 'nadia@example.com', '+201001234567'], // already in: fine
     ], header);
     const problems = [
-      '2: Mother mobile “+201001234567” belongs to another parent or account.',
-      '4: Mother mobile “+201441000001” belongs to another parent or account.',
       '5: Father email “Family@example.com” is already used by another parent of this student.',
     ];
     for (const preview of [true, false]) {

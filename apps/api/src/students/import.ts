@@ -120,12 +120,8 @@ export class StudentImportService {
     const straps = new Map((await this.prisma.strap.findMany({ where: { schoolId } })).map((s) => [s.mac, s]));
     // Emails already used by someone who isn't a parent at this school can't be linked.
     const emails = rows.flatMap((r) => [r.motherEmail, r.fatherEmail, r.guardianEmail]).filter((e): e is string => !!e).map((e) => e.trim().toLowerCase());
-    const phones = rows.flatMap((r) => [r.motherPhone, r.fatherPhone, r.guardianPhone]).filter((p): p is string => !!p).map((p) => p.replace(/\s/g, ''));
-    const accounts = await this.prisma.user.findMany({ where: { OR: [{ email: { in: emails } }, { phone: { in: phones } }] }, select: { email: true, phone: true, role: true, schoolId: true } });
+    const accounts = await this.prisma.user.findMany({ where: { email: { in: emails } }, select: { email: true, role: true, schoolId: true } });
     const taken = new Set(accounts.filter((u) => u.role !== Role.PARENT || u.schoolId !== schoolId).map((u) => u.email));
-    // A parent who already has an account keeps the mobile saved there, so only new parents' mobiles can clash.
-    const registered = new Set(accounts.map((u) => u.email));
-    const mobileOf = new Map(accounts.flatMap((u): [string, string | null][] => (u.phone ? [[u.phone, u.email]] : [])));
     const seenCodes = new Set<string>();
     const seenMacs = new Set<string>();
 
@@ -153,9 +149,6 @@ export class StudentImportService {
         const address = email.trim().toLowerCase();
         if (family.has(address)) err(`${who} email “${email}” is already used by another parent of this student.`);
         family.add(address);
-        if (!mobile || registered.has(address)) continue;
-        if (mobileOf.has(mobile) && mobileOf.get(mobile) !== address) err(`${who} mobile “${phone}” belongs to another parent or account.`);
-        else mobileOf.set(mobile, address);
       }
       // Every student has at least one parent or guardian.
       if (!before?.guardians.length && !(r.motherEmail || r.fatherEmail || r.guardianEmail)) {

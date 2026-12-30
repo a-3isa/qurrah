@@ -489,7 +489,7 @@ export const en = {
     } as Record<string, string>,
   },
   audit: {
-    sub: 'Who changed what, and when · the latest 200 entries', all: 'All', attendance: 'Attendance', people: 'People', setup: 'Setup',
+    sub: 'Who changed what, and when · latest first', older: 'Show older entries', all: 'All', attendance: 'Attendance', people: 'People', setup: 'Setup',
     when: 'When', who: 'Who', what: 'What', details: 'Details', none: 'Nothing recorded yet.',
     // How a stored code reads in the Details column, one word for each (the same words the screens use).
     values: {
@@ -1068,7 +1068,7 @@ export const ar: Dict = {
     },
   },
   audit: {
-    sub: 'من غيّر ماذا ومتى · آخر 200 عملية', all: 'الكل', attendance: 'الحضور', people: 'الأشخاص', setup: 'الإعداد',
+    sub: 'من غيّر ماذا ومتى · الأحدث أولًا', older: 'عرض العمليات الأقدم', all: 'الكل', attendance: 'الحضور', people: 'الأشخاص', setup: 'الإعداد',
     when: 'الوقت', who: 'مَن', what: 'ماذا', details: 'التفاصيل', none: 'لم يُسجل شيء بعد.',
     values: {
       SICK: 'مرض', APPOINTMENT: 'موعد', FAMILY: 'ظرف عائلي', OTHER: 'أخرى',

@@ -313,6 +313,28 @@ describe('Phase 1 core (e2e)', () => {
     expect(nobody.actor).toBeNull();
   });
 
+  it('lets Student Affairs go back past the latest 200 changes, tab by tab', async () => {
+    const at = (i: number) => new Date(Date.UTC(2026, 0, 1, 8, 0, Math.floor(i / 2))); // two in the same instant, so the order can't rest on the time alone
+    await prisma.auditLog.create({ data: { schoolId, action: 'guardian.restrict', entity: 'student', entityId: 'long-ago', createdAt: new Date('2025-12-01T08:00:00Z') } });
+    await prisma.auditLog.createMany({ data: Array.from({ length: 250 }, (_, i) => ({ schoolId, action: 'attendance.mark', entity: 'attendance', entityId: `x:y:${i}`, createdAt: at(i) })) });
+    const all: any[] = [];
+    for (let more = true; more; ) {
+      const page = (await admin.get(`/api/audit${all.length ? `?before=${all[all.length - 1].id}` : ''}`).expect(200)).body;
+      all.push(...page);
+      more = page.length === 200;
+    }
+    expect(all).toHaveLength(await prisma.auditLog.count({ where: { schoolId } }));
+    expect(new Set(all.map((r) => r.id)).size).toBe(all.length); // nothing twice
+    expect(all[all.length - 1].entityId).toBe('long-ago');
+    // The People tab finds it at once, however many registers were saved since.
+    const area = async (name: string) => new Set((await admin.get(`/api/audit?area=${name}`).expect(200)).body.map((r: any) => r.action.split('.')[0]));
+    expect((await admin.get('/api/audit?area=people').expect(200)).body.map((r: any) => r.entityId)).toContain('long-ago');
+    expect(await area('attendance')).toEqual(new Set(['attendance']));
+    const setup = await area('setup');
+    expect(setup).toContain('timetable');
+    for (const kind of ['attendance', 'student', 'guardian', 'staff']) expect(setup).not.toContain(kind);
+  });
+
   it('compresses replies for clients that accept it', async () => {
     const res = await admin.get('/api/audit').set('Accept-Encoding', 'gzip').expect(200);
     expect(JSON.stringify(res.body).length).toBeGreaterThan(1024); // big enough to be worth it

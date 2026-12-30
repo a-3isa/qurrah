@@ -568,8 +568,6 @@ class S {
     'That code is wrong, has expired or was tried too many times. Ask for a new one.': 'الرمز غير صحيح أو انتهت صلاحيته أو تجاوز عدد المحاولات. يُرجى طلب رمز جديد.',
     'Too many codes. Try again in an hour.': 'تجاوزتم عدد الرموز المسموح به. يُرجى المحاولة بعد ساعة.',
     'Sign-up took too long. Start again.': 'استغرق التسجيل وقتًا طويلًا. يُرجى البدء من جديد.',
-    'This mobile number is already used by another account.': 'رقم الهاتف هذا مستخدم في حساب آخر.',
-    'This mobile number belongs to another account.': 'رقم الهاتف هذا يخص حسابًا آخر.',
     'Enter the mobile number with its country code, like +201001234567.': 'أدخلوا رقم الهاتف مع رمز الدولة، مثل +201001234567.',
     'Choose a password of at least 8 characters.': 'اختاروا كلمة مرور من 8 أحرف على الأقل.',
     'Enter a valid email address.': 'أدخلوا عنوان بريد إلكتروني صحيحًا.',

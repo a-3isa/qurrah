@@ -25,7 +25,7 @@ describe('Parents sign up in the app (e2e)', () => {
     await owner.post('/api/owner/schools', { name: 'Signup School', plan: 'ESSENTIALS', admin: { name: 'A', email: 'admin@signup.eg', password: 'admin-pass' } }).expect(201);
     admin = await login(app, 'admin@signup.eg', 'admin-pass');
     studentId = (await admin.post('/api/students', { ...(await kid(admin)), code: 'S1', firstName: 'Mona', lastName: 'Ali', parent: { relation: 'GUARDIAN', name: 'Guardian', email: `g-S1@su.test.eg` } }).expect(201)).body.id;
-    // Someone else already uses this mobile.
+    // Another account has this mobile.
     const other = (await admin.post('/api/students', { ...(await kid(admin)), code: 'S2', firstName: 'Ziad', lastName: 'Omar', parent: { relation: 'GUARDIAN', name: 'Guardian', email: `g-S2@su.test.eg` } }).expect(201)).body.id;
     await admin.post(`/api/students/${other}/guardians`, { relation: 'MOTHER', name: 'Dina', email: 'dina@x.eg', phone: '+201600000777' }).expect(201);
   });
@@ -54,7 +54,7 @@ describe('Parents sign up in the app (e2e)', () => {
     await http().post('/api/auth/signup').send({ email: 'heba@x.eg' }).expect(201);
     const code = emailCode('heba@x.eg')!;
     const wrong = code === '000000' ? '111111' : '000000';
-    await http().post('/api/auth/signup/phone').send({ email: 'heba@x.eg', emailCode: wrong, phone: '+201600000099' }).expect(401);
+    await http().post('/api/auth/signup/phone').send({ email: 'heba@x.eg', emailCode: wrong, phone: '+201600000099' }).expect(400);
     await http().post('/api/auth/signup/phone').send({ email: 'heba@x.eg', emailCode: code, phone: '01600000099' }).expect(400);
     const step2 = await http().post('/api/auth/signup/phone').send({ email: 'heba@x.eg', emailCode: code, phone: '+201600000099' }).expect(201);
     await http().get('/api/auth/me').set('Authorization', `Bearer ${step2.body.ticket}`).expect(401); // a ticket isn't a sign-in
@@ -65,10 +65,10 @@ describe('Parents sign up in the app (e2e)', () => {
 
     const phoneCode = whatsappCode('+201600000099')!;
     expect(phoneCode).toMatch(/^\d{6}$/);
-    await http().post('/api/auth/signup/complete').send({ ticket, phoneCode: phoneCode === '000000' ? '111111' : '000000', password: 'heba-pass-1' }).expect(401);
+    await http().post('/api/auth/signup/complete').send({ ticket, phoneCode: phoneCode === '000000' ? '111111' : '000000', password: 'heba-pass-1' }).expect(400);
     const done = await http().post('/api/auth/signup/complete').send({ ticket, phoneCode, password: 'heba-pass-1' }).expect(201);
     expect(done.body.user.role).toBe('PARENT');
-    await http().post('/api/auth/signup/complete').send({ ticket, phoneCode, password: 'heba-pass-2' }).expect(401); // once only
+    await http().post('/api/auth/signup/complete').send({ ticket, phoneCode, password: 'heba-pass-2' }).expect(400); // once only
 
     // The checked mobile replaced the school's, and the school was told.
     expect(await guardian()).toEqual(expect.objectContaining({ phone: '+201600000099', phoneVerifiedAt: expect.any(String), emailVerifiedAt: expect.any(String) }));
@@ -109,24 +109,41 @@ describe('Parents sign up in the app (e2e)', () => {
     expect(sixth.body.message).toBe('Too many codes. Try again in an hour.');
   });
 
-  it('refuses a mobile another account already uses', async () => {
+  it('lets a mobile be on several accounts: two parents, and a teacher who is also a parent', async () => {
+    await admin.post('/api/staff', { name: 'Teacher and mother', role: 'TEACHER', email: 'teacher@su.eg', phone: '+201600000777', password: 'teacher-pass' }).expect(201);
+    await admin.post('/api/students', { ...(await kid(admin)), code: 'S4', firstName: 'Nour', lastName: 'Ali', parent: { relation: 'MOTHER', name: 'Shared', email: 'shared@x.eg', phone: '+201600000777' } }).expect(201);
+    await http().post('/api/auth/signup').send({ email: 'shared@x.eg' }).expect(201);
+    const { ticket } = (await http().post('/api/auth/signup/phone').send({ email: 'shared@x.eg', emailCode: emailCode('shared@x.eg'), phone: '+201600000777' }).expect(201)).body;
+    await http().post('/api/auth/signup/complete').send({ ticket, phoneCode: whatsappCode('+201600000777'), password: 'shared-pass-1' }).expect(201);
+    // Only the account that proved the number counts as checked.
+    const accounts = await prisma.user.findMany({ where: { phone: '+201600000777' }, select: { email: true, phoneVerifiedAt: true }, orderBy: { email: 'asc' } });
+    expect(accounts.map((a) => [a.email, !!a.phoneVerifiedAt])).toEqual([['dina@x.eg', false], ['shared@x.eg', true], ['teacher@su.eg', false]]);
+  });
+
+  /** A mobile that has had its five codes this hour, so the next one is refused. */
+  const busyMobile = async (phone: string) => {
+    await prisma.verificationCode.createMany({ data: Array.from({ length: 5 }, () => ({ target: phone, purpose: 'PHONE' as const, codeHash: 'none', expiresAt: new Date() })) });
+    return phone;
+  };
+
+  it('keeps the emailed code when the mobile can’t be texted', async () => {
     await admin.post(`/api/students/${studentId}/guardians`, { relation: 'FATHER', name: 'Amr', email: 'amr@x.eg' }).expect(201);
     await http().post('/api/auth/signup').send({ email: 'amr@x.eg' }).expect(201);
-    const res = await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: emailCode('amr@x.eg'), phone: '+201600000777' }).expect(400);
-    expect(res.body.message).toBe('This mobile number is already used by another account.');
-    // The refusal didn’t use up the emailed code: the same code works with a free number, once.
+    await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: emailCode('amr@x.eg'), phone: await busyMobile('+201600000770') }).expect(429);
+    // The refusal didn’t use up the emailed code: the same code works with another number, once.
     const code = emailCode('amr@x.eg');
     const ok = await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: code, phone: '+201600000778' }).expect(201);
     expect(ok.body.ticket).toBeDefined();
-    await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: code, phone: '+201600000778' }).expect(401);
+    await http().post('/api/auth/signup/phone').send({ email: 'amr@x.eg', emailCode: code, phone: '+201600000778' }).expect(400);
   });
 
   it('a code can’t be used to try number after number', async () => {
     await admin.post('/api/students', { ...(await kid(admin)), code: 'S3', firstName: 'Karim', lastName: 'Said', parent: { relation: 'MOTHER', name: 'Zeina', email: 'zeina@x.eg' } }).expect(201);
     await http().post('/api/auth/signup').send({ email: 'zeina@x.eg' }).expect(201);
     const code = emailCode('zeina@x.eg');
-    for (let i = 0; i < 5; i++) await http().post('/api/auth/signup/phone').send({ email: 'zeina@x.eg', emailCode: code, phone: '+201600000777' }).expect(400);
-    await http().post('/api/auth/signup/phone').send({ email: 'zeina@x.eg', emailCode: code, phone: '+201600000779' }).expect(401);
+    const busy = await busyMobile('+201600000771');
+    for (let i = 0; i < 5; i++) await http().post('/api/auth/signup/phone').send({ email: 'zeina@x.eg', emailCode: code, phone: busy }).expect(429);
+    await http().post('/api/auth/signup/phone').send({ email: 'zeina@x.eg', emailCode: code, phone: '+201600000779' }).expect(400);
   });
 
   it('signs in with email only, not the mobile number', async () => {
@@ -141,10 +158,9 @@ describe('Parents sign up in the app (e2e)', () => {
 
   it('lets a parent change their mobile with a WhatsApp code, and tells the school', async () => {
     const parent = await login(app, 'heba@x.eg', 'heba-pass-1');
-    await parent.post('/api/auth/phone', { phone: '+201600000777' }).expect(400); // someone else's
     await parent.post('/api/auth/phone', { phone: '+201600000123' }).expect(201);
     const code = whatsappCode('+201600000123')!;
-    await parent.post('/api/auth/phone/verify', { phone: '+201600000123', code: code === '000000' ? '111111' : '000000' }).expect(401);
+    await parent.post('/api/auth/phone/verify', { phone: '+201600000123', code: code === '000000' ? '111111' : '000000' }).expect(400); // not 401: the app would sign them out
     const res = await parent.post('/api/auth/phone/verify', { phone: '+201600000123', code }).expect(201);
     expect(res.body.phone).toBe('+201600000123');
     expect((await guardian()).phone).toBe('+201600000123');
@@ -175,12 +191,12 @@ describe('Parents sign up in the app (e2e)', () => {
     const code = emailCode('admin@signup.eg')!;
     const guesses = Array.from({ length: 20 }, (_, i) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, '0'));
     const results = await Promise.all(guesses.map((g) => http().post('/api/auth/password/reset').send({ email: 'admin@signup.eg', code: g, password: 'whatever-1' })));
-    expect(results.every((r) => r.status === 401)).toBe(true);
+    expect(results.every((r) => r.status === 400)).toBe(true);
     // The right code after the tries ran out: the answer says that might be why, and is the same
     // as for an unknown email, so it doesn't tell anyone whether an account exists.
-    const spent = await http().post('/api/auth/password/reset').send({ email: 'admin@signup.eg', code, password: 'whatever-1' }).expect(401);
+    const spent = await http().post('/api/auth/password/reset').send({ email: 'admin@signup.eg', code, password: 'whatever-1' }).expect(400);
     expect(spent.body.message).toBe('That code is wrong, has expired or was tried too many times. Ask for a new one.');
-    const unknown = await http().post('/api/auth/password/reset').send({ email: 'nobody@signup.eg', code: '123456', password: 'whatever-1' }).expect(401);
+    const unknown = await http().post('/api/auth/password/reset').send({ email: 'nobody@signup.eg', code: '123456', password: 'whatever-1' }).expect(400);
     expect(unknown.body.message).toBe(spent.body.message);
   });
 

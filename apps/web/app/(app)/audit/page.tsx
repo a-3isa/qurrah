@@ -1,29 +1,45 @@
 'use client';
 import { useState } from 'react';
+import { api } from '@/lib/api';
 import { detailsText } from '@/lib/auditText';
-import { useApi } from '@/lib/hooks';
+import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { Empty, ErrorNote, PageHead, Tabs } from '@/components/ui';
 
 type Filter = 'all' | 'attendance' | 'people' | 'setup';
-/** Which tab each kind of change belongs to, by the first part of its action. */
-const AREA: Record<string, Filter> = {
-  attendance: 'attendance', exception: 'attendance', excuse: 'attendance',
-  student: 'people', guardian: 'people', staff: 'people', parent: 'people',
-};
+/** As many entries as the API sends at a time. */
+const PAGE = 200;
 
 export default function AuditPage() {
-  const { t, x, staff, dateTime } = useI18n();
-  const log = useApi<any[]>('/audit');
+  const { t } = useI18n();
   const [filter, setFilter] = useState<Filter>('all');
-  const area = (action: string) => AREA[action.split('.')[0]] ?? 'setup';
-  const rows = (log.data ?? []).filter((a) => filter === 'all' || area(a.action) === filter);
 
   return (
     <>
       <PageHead sub={t.audit.sub} title={t.nav.audit} />
       <Tabs label={t.nav.audit} value={filter} onChange={setFilter} items={[['all', t.audit.all], ['attendance', t.audit.attendance], ['people', t.audit.people], ['setup', t.audit.setup]]} />
-      <ErrorNote error={log.error} />
+      {/* A new list for each tab, so an answer that comes late never lands in another tab. */}
+      <Entries key={filter} path={filter === 'all' ? '/audit?' : `/audit?area=${filter}&`} />
+    </>
+  );
+}
+
+function Entries({ path }: { path: string }) {
+  const { t, x, staff, dateTime } = useI18n();
+  const log = useApi<any[]>(path);
+  const act = useAction();
+  const [end, setEnd] = useState(false);
+  const rows = log.data ?? [];
+
+  const older = () => act.run(async () => {
+    const next = await api<any[]>(`${path}before=${rows[rows.length - 1].id}`);
+    setEnd(next.length < PAGE);
+    log.setData([...rows, ...next]);
+  });
+
+  return (
+    <>
+      <ErrorNote error={log.error ?? act.error} />
       <div className="panel scroll">
         {rows.length ? (
           <table style={{ minWidth: 640 }}>
@@ -45,6 +61,7 @@ export default function AuditPage() {
           <Empty>{log.loading ? t.common.loading : t.audit.none}</Empty>
         )}
       </div>
+      {!end && rows.length >= PAGE && <button type="button" className="btn" style={{ alignSelf: 'center' }} disabled={act.busy} onClick={() => void older()}>{t.audit.older}</button>}
     </>
   );
 }

@@ -34,7 +34,7 @@ This describes every part that exists in the code today. Phase 1 is attendance. 
    2. **Mobile:** they type that code and their **mobile number**, and a 6-digit code is sent to the mobile **on WhatsApp**.
    3. **Password:** they type the WhatsApp code and choose a password.
 3. **What's saved:** the mobile is saved as **checked**. If the school had typed a different number, the checked one replaces it and the school's admins get a message ("Amr Gamal changed their mobile… It replaces +201111111111").
-4. **Why both codes:** the email code proves the account is theirs, so knowing a parent's email isn't enough to open it. The WhatsApp code proves the mobile is real and theirs. A mobile already used by another account is refused.
+4. **Why both codes:** the email code proves the account is theirs, so knowing a parent's email isn't enough to open it. The WhatsApp code proves the mobile is real and theirs. The same mobile may be on more than one account: a teacher can also be a parent, and two parents can share a number.
 5. **If the email wasn't registered,** nothing is sent. The answer looks the same either way, so the app can't be used to find out who is a parent.
 6. **Wrong number or no WhatsApp code:** the parent fixes the number and sends the code again.
 7. **Changing the mobile later:** in the app under **Account › Change mobile**: the new number, a WhatsApp code, saved. The school is told.

@@ -19,7 +19,8 @@ export default function ExcusesPage() {
   const [note, setNote] = useState('');
 
   async function decide(id: string, approve: boolean) {
-    if (await act.run(() => post(`/excuses/${id}/decision`, { approve, note: note.trim() || undefined }))) {
+    // The parent reads the note, and one typed for another child may still be in the box: it goes only with a rejection.
+    if (await act.run(() => post(`/excuses/${id}/decision`, { approve, note: approve ? undefined : note.trim() }))) {
       toast(approve ? t.excuses.accepted : t.excuses.rejected);
       setRejecting(null);
       setNote('');
