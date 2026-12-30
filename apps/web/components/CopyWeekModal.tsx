@@ -38,12 +38,14 @@ function CopyWeekForm({ onClose, from, classes, rooms, everyLesson, lessons, onC
   const act = useAction();
   const targets = classes.filter((c) => c.gradeId === from.gradeId && c.id !== from.id);
   const countOf = (classId: string) => everyLesson.filter((e) => e.class?.id === classId).length;
+  /** The first class sits in its own classroom at these very times, so most lessons couldn't be copied into it. */
+  const inClassrooms = lessons.filter((e) => e.room?.kind === 'CLASSROOM');
+  const classrooms = rooms.filter((r) => r.kind === 'CLASSROOM' && inClassrooms.filter((e) => e.room.id === r.id).length * 2 <= inClassrooms.length);
   /** Lessons held in an ordinary classroom need the new class's own; labs and halls don't. */
-  const needsRoom = lessons.some((e) => e.room?.kind === 'CLASSROOM');
-  const classrooms = rooms.filter((r) => r.kind === 'CLASSROOM');
+  const needsRoom = inClassrooms.length > 0;
 
   /** The classroom a class already uses is the likely answer. */
-  const classroomOf = (classId: string): string => everyLesson.find((e) => e.class?.id === classId && e.room?.kind === 'CLASSROOM')?.room.id ?? '';
+  const classroomOf = (classId: string): string => everyLesson.find((e) => e.class?.id === classId && classrooms.some((r) => r.id === e.room?.id))?.room.id ?? '';
   const [toId, setToId] = useState(initialTo ?? '');
   const [roomId, setRoomId] = useState(initialTo ? classroomOf(initialTo) : '');
   const [replace, setReplace] = useState(false);

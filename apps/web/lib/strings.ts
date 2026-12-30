@@ -99,6 +99,7 @@ export const en = {
     // each year group: its subjects
     gradeTitle: 'Subjects of each year group', gradeSub: 'Every class of a year group studies the same subjects; which teacher takes each, and where it sits in the week, is decided class by class.',
     perWeek: 'Lessons a week', perWeekFor: (subject: string) => `Lessons a week for ${subject}`, noGrades: 'Add the year groups first.', noSubjects: 'Add some subjects first.', studies: (grade: string, subject: string) => `${grade} studies ${subject}`,
+    takeOutConfirm: (subject: string, grade: string, classes: number) => `Take ${subject} out of ${grade}?${classes ? ` ${classes === 1 ? '1 class' : `${classes} classes`} will no longer study it, and the teachers given it there will be cleared.` : ''}`,
   },
   prof: {
     back: 'Faculty & staff', lessonsWeek: 'Lessons a week', classesN: 'Classes', subjectsN: 'Subjects', teaches: 'What they teach', classCol: 'Class', subjectCol: 'Subject', lessonsCol: 'Lessons placed',
@@ -432,7 +433,7 @@ export const en = {
     classes: 'Classes', rooms: 'Rooms', periods: 'Periods', grades: 'Grades', subjects: 'Subjects',
     newClass: 'New class, e.g. 4/1', grade: 'Year group', homeroom: 'Class teacher', newRoom: 'New room', kind: 'Kind',
     number: 'Number', starts: 'Starts', ends: 'Ends', newGrade: 'New year group, e.g. Year 4', order: 'Order', newSubject: 'New subject',
-    nStudents: (n: number) => `${n} students`,
+    nStudents: (n: number) => `${n} students`, editTimes: 'Change the lesson times', timesSaved: 'Lesson times saved',
     roomKinds: { CLASSROOM: 'Classroom', LAB: 'Lab', LIBRARY: 'Library', SPORTS: 'Sports', OTHER: 'Other' },
   },
   tt: {
@@ -517,7 +518,7 @@ export const en = {
       'staff.create': 'Added a staff member', 'staff.update': 'Changed a staff member',
       'class.create': 'Added a class', 'class.delete': 'Removed a class', 'grade.create': 'Added a grade', 'grade.delete': 'Removed a grade',
       'room.create': 'Added a room', 'room.delete': 'Removed a room', 'subject.create': 'Added a subject',
-      'period.create': 'Added a period', 'period.update': 'Changed a period', 'period.delete': 'Removed a period',
+      'period.create': 'Added a period', 'period.update': 'Changed the lesson times', 'period.delete': 'Removed a period',
       'timetable.create': 'Added a lesson to the timetable', 'timetable.delete': 'Removed a lesson from the timetable',
       'gateway.claim': 'Added a reader', 'gateway.update': 'Changed a reader', 'gateway.release': 'Released a reader', 'gateway.register': 'Registered a reader', 'gateway.secret': 'Issued a reader a new key',
       'strap.add': 'Registered a smart band', 'strap.assign': 'Assigned a smart band', 'strap.unassign': 'Collected a smart band',
@@ -678,6 +679,7 @@ export const ar: Dict = {
     teachThis: (subject) => (subject ? `يدرّسون ${subject} بالفعل` : 'يدرّسونها بالفعل'), otherTeachers: 'معلمون آخرون', allTeachers: 'المعلمون', busyWith: (cls) => `مشغول مع ${cls}`,
     gradeTitle: 'مواد كل صف دراسي', gradeSub: 'تدرس كل فصول الصف الدراسي المواد نفسها؛ أما المعلم الذي يتولى كل مادة وموضعها في الأسبوع فيُحدَّدان لكل فصل على حدة.',
     perWeek: 'الحصص أسبوعيًا', perWeekFor: (subject) => `الحصص الأسبوعية لمادة ${subject}`, noGrades: 'أضيفوا الصفوف الدراسية أولًا.', noSubjects: 'أضيفوا بعض المواد أولًا.', studies: (grade, subject) => `${grade} يدرس ${subject}`,
+    takeOutConfirm: (subject, grade, classes) => `إزالة مادة ${subject} من ${grade}؟${classes ? ` ستُزال من ${arN(classes, 'فصل واحد', 'فصلين', 'فصول', 'فصلًا', 'فصل')}، مع المعلمين المسندة إليهم فيها.` : ''}`,
   },
   prof: {
     back: 'هيئة التدريس والعاملون', lessonsWeek: 'الحصص أسبوعيًا', classesN: 'الفصول', subjectsN: 'المواد', teaches: 'ما يدرّسه', classCol: 'الفصل', subjectCol: 'المادة', lessonsCol: 'الحصص الموضوعة',
@@ -1014,7 +1016,7 @@ export const ar: Dict = {
     classes: 'الفصول', rooms: 'القاعات', periods: 'الحصص', grades: 'الصفوف الدراسية', subjects: 'المواد',
     newClass: 'فصل جديد، مثل 4/1', grade: 'الصف الدراسي', homeroom: 'رائد الفصل', newRoom: 'قاعة جديدة', kind: 'النوع',
     number: 'الرقم', starts: 'البداية', ends: 'النهاية', newGrade: 'صف جديد، مثل الصف الرابع', order: 'الترتيب', newSubject: 'مادة جديدة',
-    nStudents: students,
+    nStudents: students, editTimes: 'تعديل مواعيد الحصص', timesSaved: 'تم حفظ مواعيد الحصص',
     roomKinds: { CLASSROOM: 'فصل', LAB: 'معمل', LIBRARY: 'مكتبة', SPORTS: 'ملعب', OTHER: 'أخرى' },
   },
   tt: {
@@ -1098,7 +1100,7 @@ export const ar: Dict = {
       'staff.create': 'أضاف عضوًا لفريق العمل', 'staff.update': 'عدّل بيانات عضو',
       'class.create': 'أضاف فصلًا', 'class.delete': 'حذف فصلًا', 'grade.create': 'أضاف صفًا دراسيًا', 'grade.delete': 'حذف صفًا دراسيًا',
       'room.create': 'أضاف قاعة', 'room.delete': 'حذف قاعة', 'subject.create': 'أضاف مادة',
-      'period.create': 'أضاف حصة', 'period.update': 'عدّل حصة', 'period.delete': 'حذف حصة',
+      'period.create': 'أضاف حصة', 'period.update': 'عدّل مواعيد الحصص', 'period.delete': 'حذف حصة',
       'timetable.create': 'أضاف حصة للجدول', 'timetable.delete': 'حذف حصة من الجدول',
       'gateway.claim': 'أضاف جهاز قراءة', 'gateway.update': 'عدّل جهاز قراءة', 'gateway.release': 'ألغى ربط جهاز قراءة', 'gateway.register': 'سجّل جهاز قراءة', 'gateway.secret': 'أصدر مفتاحًا جديدًا لجهاز',
       'strap.add': 'سجّل سوارًا ذكيًا', 'strap.assign': 'خصّص سوارًا لطالب', 'strap.unassign': 'استرد سوارًا',

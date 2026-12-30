@@ -221,6 +221,8 @@ export class TimetableService {
       else withoutTeacher.set(l.subjectId, { subject: l.subject.name, subjectAr: l.subject.nameAr });
     }
 
+    // Replacing a week with nothing would only empty it.
+    if (dto.replace && !create.length) throw new BadRequestException('None of these lessons can be copied: the classroom or the teachers are busy then. Nothing was changed.');
     await this.prisma.$transaction([
       ...(dto.replace ? [this.prisma.timetableEntry.deleteMany({ where: { schoolId, classId: to.id } })] : []),
       this.prisma.timetableEntry.createMany({ data: create }),

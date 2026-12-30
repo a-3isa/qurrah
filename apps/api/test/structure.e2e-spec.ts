@@ -131,6 +131,36 @@ describe('Egyptian school structure (e2e)', () => {
     await admin.post('/api/students', { ...(await kid(admin)), code: 'K1', firstName: 'Nour', lastName: 'Ali', classId: cls.id, parent: { relation: 'MOTHER', name: 'Mona', email: 'mona@eg.eg' } }).expect(201);
   });
 
+  it('changes a school year, and clears a date that is left out', async () => {
+    const saved = (await admin.get('/api/school/years').expect(200)).body.find((y: any) => y.id === yearId);
+    const body = { name: '2026/2027', startsOn: '2026-09-20', endsOn: '2027-06-17', breakFrom: '2027-01-30', breakTo: '2027-02-11' };
+    const changed = (await admin.patch(`/api/school/years/${yearId}`, body).expect(200)).body;
+    expect(changed).toMatchObject({ id: yearId, startsOn: '2026-09-20T00:00:00.000Z', endsOn: '2027-06-17T00:00:00.000Z', term2StartsOn: null, breakTo: '2027-02-11T00:00:00.000Z' });
+    await admin.patch(`/api/school/years/${yearId}`, { ...body, endsOn: '2026-09-01' }).expect(400);
+    await worker.patch(`/api/school/years/${yearId}`, body).expect(403);
+    const day = (d: string) => d.slice(0, 10);
+    await admin.patch(`/api/school/years/${yearId}`, { name: saved.name, startsOn: day(saved.startsOn), endsOn: day(saved.endsOn), term2StartsOn: day(saved.term2StartsOn), breakFrom: day(saved.breakFrom), breakTo: day(saved.breakTo) }).expect(200);
+  });
+
+  it('moves the whole day at once, as for Ramadan, and refuses times that overlap', async () => {
+    const made = [];
+    for (const [number, startTime, endTime] of [[21, '08:00', '08:45'], [22, '08:45', '09:30'], [23, '09:50', '10:35']] as const) made.push((await admin.post('/api/periods', { number, startTime, endTime }).expect(201)).body);
+    const [a, b, c] = made.map((p) => p.id);
+    const times = async () => (await admin.get('/api/periods').expect(200)).body.filter((p: any) => [a, b, c].includes(p.id)).map((p: any) => `${p.startTime}-${p.endTime}`);
+    // Each new time overlaps the old time of the next period, so one by one this would be refused.
+    await admin.put('/api/periods', { periods: [{ id: a, startTime: '08:30', endTime: '09:05' }, { id: b, startTime: '09:05', endTime: '09:40' }, { id: c, startTime: '09:55', endTime: '10:30' }] }).expect(200);
+    expect(await times()).toEqual(['08:30-09:05', '09:05-09:40', '09:55-10:30']);
+
+    const refused = async (periods: object[], message: string) => expect((await admin.put('/api/periods', { periods }).expect(400)).body.message).toBe(message);
+    await refused([{ id: a, startTime: '08:00', endTime: '08:30' }, { id: b, startTime: '09:20', endTime: '10:00' }], 'Period 23 overlaps period 22 (09:20–10:00).');
+    await refused([{ id: a, startTime: '08:30', endTime: '08:30' }], 'A period must end after it starts.');
+    await admin.put('/api/periods', { periods: [{ id: a, startTime: '8.30', endTime: '09:00' }] }).expect(400);
+    await admin.put('/api/periods', { periods: [{ id: 'another-schools', startTime: '06:00', endTime: '06:30' }] }).expect(404);
+    await worker.put('/api/periods', { periods: [{ id: a, startTime: '08:00', endTime: '08:30' }] }).expect(403);
+    expect(await times()).toEqual(['08:30-09:05', '09:05-09:40', '09:55-10:30']);
+    for (const id of [a, b, c]) await admin.delete(`/api/periods/${id}`).expect(200);
+  });
+
   it('refuses to delete a class, a period or a school year that has records, and deletes empty ones', async () => {
     const schoolId = (await prisma.school.findFirstOrThrow({ where: { name: 'Egypt School' } })).id;
     const date = new Date('2090-10-01T00:00:00Z');
@@ -158,6 +188,17 @@ describe('Egyptian school structure (e2e)', () => {
     for (const id of [markedYear, cardedYear, clubYear, pastClubYear]) await refused(`/api/school/years/${id}`, 'This school year has marks, report cards or clubs, so it can’t be deleted.');
     expect(await prisma.activity.count({ where: { yearId: { in: [clubYear, pastClubYear] } } })).toBe(2);
     expect(await prisma.attendanceRecord.count({ where: { studentId } })).toBe(1);
+
+    // Nothing recorded yet, but a student or a lesson would be lost with them.
+    await prisma.student.update({ where: { id: studentId }, data: { classId: emptyClass } });
+    const inUse = 'This class has students or lessons in the timetable, so it can’t be deleted.';
+    await refused(`/api/classes/${emptyClass}`, inUse);
+    await prisma.student.update({ where: { id: studentId }, data: { classId: attended } });
+    const roomId = (await admin.post('/api/rooms', { name: 'Deleting room' }).expect(201)).body.id;
+    const lesson = await prisma.timetableEntry.create({ data: { schoolId, classId: emptyClass, periodId: emptyPeriod, dayOfWeek: 0, roomId, subjectId } });
+    await refused(`/api/classes/${emptyClass}`, inUse);
+    await refused(`/api/periods/${emptyPeriod}`, 'This period has lessons in the timetable, so it can’t be deleted.');
+    await prisma.timetableEntry.delete({ where: { id: lesson.id } });
 
     await admin.delete(`/api/classes/${emptyClass}`).expect(200);
     await admin.delete(`/api/periods/${emptyPeriod}`).expect(200);

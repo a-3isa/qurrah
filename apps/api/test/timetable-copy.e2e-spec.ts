@@ -120,6 +120,16 @@ describe('Copying a class’s timetable (e2e)', () => {
     expect(await weekOf(id.f)).toEqual([[4, 3, 'Science', 'Lab 2', null]]); // 4-E has the lab then
   });
 
+  it('keeps the week it was told to replace when nothing could take its place', async () => {
+    const before = await weekOf(id.f);
+    expect(before.length).toBeGreaterThan(0);
+    // 4-A holds its lessons in Room A, so 4-F can’t have it at the same times.
+    await prisma.timetableEntry.deleteMany({ where: { classId: id.a, subjectId: id.science } });
+    const res = await copy({ fromClassId: id.a, toClassId: id.f, roomId: id.roomA, replace: true }).expect(400);
+    expect(res.body.message).toBe('None of these lessons can be copied: the classroom or the teachers are busy then. Nothing was changed.');
+    expect(await weekOf(id.f)).toEqual(before);
+  });
+
   it('refuses the same class, another year group, a missing classroom, an empty week and strangers', async () => {
     expect((await copy({ fromClassId: id.a, toClassId: id.a, roomId: id.roomB }).expect(400)).body.message).toBe('Choose two different classes.');
     expect((await copy({ fromClassId: id.a, toClassId: id.five, roomId: id.roomB }).expect(400)).body.message).toBe('A week can be copied only to another class of the same year group.');

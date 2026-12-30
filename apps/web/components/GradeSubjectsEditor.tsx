@@ -11,7 +11,7 @@ import { Empty, ErrorNote, Section } from './ui';
  * the same ones. Which teacher takes a subject in a class, and where it sits in the week, is decided per class
  * on the Timetable page.
  */
-export function GradeSubjectsEditor() {
+export function GradeSubjectsEditor({ classes }: { classes: { gradeId: string }[] }) {
   const { t, x, subject } = useI18n();
   const gradeName = useGradeName();
   const grades = useApi<any[]>('/grades');
@@ -23,6 +23,12 @@ export function GradeSubjectsEditor() {
   const path = (gradeId: string, subjectId: string) => `/grades/${gradeId}/subjects/${subjectId}`;
   const save = async (fn: () => Promise<unknown>) => {
     if (await act.run(fn)) await curriculum.reload();
+  };
+
+  const toggle = (g: any, s: any, on: boolean) => {
+    // Taking a subject out also clears the teacher it was given in each class, and its lessons a week.
+    if (on && !confirm(t.subj.takeOutConfirm(subject(s), gradeName(g), classes.filter((c) => c.gradeId === g.id).length))) return;
+    void save(() => (on ? del(path(g.id, s.id)) : put(path(g.id, s.id), {})));
   };
 
   const err = act.error ?? grades.error ?? subjects.error ?? curriculum.error;
@@ -45,7 +51,7 @@ export function GradeSubjectsEditor() {
                     aria-pressed={!!r}
                     disabled={act.busy}
                     title={t.subj.studies(gradeName(g), subject(s))}
-                    onClick={() => void save(() => (r ? del(path(g.id, s.id)) : put(path(g.id, s.id), {})))}
+                    onClick={() => toggle(g, s, !!r)}
                   >
                     {r ? '✓ ' : ''}{x(subject(s))}
                   </button>

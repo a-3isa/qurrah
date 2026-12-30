@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { FormEvent, ReactNode, useState } from 'react';
-import { del, post } from '@/lib/api';
+import { del, patch, post, put } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { Dict } from '@/lib/strings';
@@ -16,8 +16,10 @@ const STAGES = ['KG', 'PRIMARY', 'PREPARATORY', 'SECONDARY'] as const;
 const SYSTEMS = ['NATIONAL_ARABIC', 'NATIONAL_LANGUAGES', 'BRITISH', 'AMERICAN', 'IB', 'FRENCH', 'GERMAN', 'AZHAR', 'OTHER'] as const;
 const STREAMS = ['SCIENCE', 'MATHEMATICS', 'LITERARY'] as const;
 
+const NEW_YEAR = { name: '2026/2027', startsOn: '2026-09-13', endsOn: '2027-06-30', term2StartsOn: '2027-02-07', breakFrom: '2027-01-24', breakTo: '2027-02-04' };
+
 /** A small list with a remove button on each row and an add form underneath. */
-function Editor({ id, title, rows, onAdd, children }: { id?: string; title: string; rows: { key: string; a: ReactNode; b?: ReactNode; remove?: () => void }[]; onAdd: (e: FormEvent) => void; children: ReactNode }) {
+function Editor({ id, title, rows, onAdd, extra, children }: { id?: string; title: string; rows: { key: string; a: ReactNode; b?: ReactNode; remove?: () => void }[]; onAdd: (e: FormEvent) => void; extra?: ReactNode; children: ReactNode }) {
   const { t } = useI18n();
   return (
     <div className="editor" id={id}>
@@ -29,6 +31,7 @@ function Editor({ id, title, rows, onAdd, children }: { id?: string; title: stri
         </div>
       ))}
       {!rows.length && <Empty>{t.setup.none}</Empty>}
+      {extra}
       <form className="editor-add" onSubmit={onAdd}>
         {children}
         <button className="btn" type="submit">{t.common.add}</button>
@@ -67,7 +70,11 @@ export default function SetupPage() {
   const [cls, setCls] = useState({ gradeId: '', section: '1', name: '', system: '', gender: 'MIXED', stream: '', capacity: '', homeroomTeacherId: '' });
   const [room, setRoom] = useState({ name: '', kind: 'CLASSROOM' });
   const [period, setPeriod] = useState({ number: 1, startTime: '08:00', endTime: '08:45' });
-  const [year, setYear] = useState({ name: '2026/2027', startsOn: '2026-09-13', endsOn: '2027-06-30', term2StartsOn: '2027-02-07', breakFrom: '2027-01-24', breakTo: '2027-02-04' });
+  /** Every period's times while they are being changed, saved together. */
+  const [times, setTimes] = useState<{ id: string; number: number; startTime: string; endTime: string }[] | null>(null);
+  const [year, setYear] = useState(NEW_YEAR);
+  /** The saved year being changed in the form; null when the form adds one. */
+  const [yearId, setYearId] = useState<string | null>(null);
   const [holiday, setHoliday] = useState({ name: '', fromDate: '', toDate: '' });
 
   const run = (fn: () => Promise<unknown>, done: () => void, message = t.setup.added) => async (e?: FormEvent) => {
@@ -87,6 +94,15 @@ export default function SetupPage() {
   const className = cls.name || suggested;
   const gradeGroups = STAGES.concat(['OTHER' as any]).map((s) => [s, (grades.data ?? []).filter((g) => g.stage === s)] as const).filter(([, l]) => l.length);
   const date = (d: string) => <bdi dir="ltr">{d.slice(0, 10)}</bdi>;
+  const day = (d?: string | null) => d?.slice(0, 10) ?? '';
+  const editYear = (y: any) => {
+    setYearId(y.id);
+    setYear({ name: y.name, startsOn: day(y.startsOn), endsOn: day(y.endsOn), term2StartsOn: day(y.term2StartsOn), breakFrom: day(y.breakFrom), breakTo: day(y.breakTo) });
+  };
+  const closeYear = () => { setYearId(null); setYear(NEW_YEAR); };
+  // The second term and the break may be left empty; the API takes a date or nothing.
+  const yearBody = { ...year, term2StartsOn: year.term2StartsOn || undefined, breakFrom: year.breakFrom || undefined, breakTo: year.breakTo || undefined };
+  const setTime = (id: string, change: object) => setTimes((l) => l && l.map((p) => (p.id === id ? { ...p, ...change } : p)));
 
   return (
     <>
@@ -221,18 +237,24 @@ export default function SetupPage() {
                   <span><bdi dir="ltr">{y.name}</bdi></span>
                   <small>{date(y.startsOn)} – {date(y.endsOn)}{y.term2StartsOn && <> · {t.eg.term2} {date(y.term2StartsOn)}</>}{y.breakFrom && <> · {t.eg.breakFrom} {date(y.breakFrom)} {t.eg.breakTo} {date(y.breakTo)}</>}</small>
                 </span>
-                <RemoveButton onClick={remove(`/school/years/${y.id}`, years.reload)} />
+                <div className="row" style={{ gap: 6 }}>
+                  <button type="button" className="btn small" aria-label={x(`${t.subj.edit} ${y.name}`)} onClick={() => editYear(y)}>{t.subj.edit}</button>
+                  <RemoveButton onClick={remove(`/school/years/${y.id}`, async () => { if (y.id === yearId) closeYear(); await years.reload(); })} />
+                </div>
               </div>
             ))}
             {!years.data?.length && <div className="list-foot">{t.eg.noYear}</div>}
-            <form className="form" style={{ border: 0, borderTop: '1px solid var(--line-soft)', borderRadius: 0, background: 'var(--surface-2)' }} onSubmit={run(() => post('/school/years', year), () => void years.reload(), t.eg.yearAdded)}>
+            <form className="form" style={{ border: 0, borderTop: '1px solid var(--line-soft)', borderRadius: 0, background: 'var(--surface-2)' }} onSubmit={run(() => (yearId ? patch(`/school/years/${yearId}`, yearBody) : post('/school/years', yearBody)), () => { if (yearId) closeYear(); void years.reload(); }, t.eg.yearAdded)}>
               <Field label={t.eg.yearName} id="y-n"><input id="y-n" className="input" dir="ltr" required placeholder="2026/2027" value={year.name} onChange={(e) => setYear({ ...year, name: e.target.value })} /></Field>
               <Field label={t.eg.firstDay} id="y-s"><input id="y-s" className="input" type="date" required value={year.startsOn} onChange={(e) => setYear({ ...year, startsOn: e.target.value })} /></Field>
               <Field label={t.eg.lastDay} id="y-e"><input id="y-e" className="input" type="date" required value={year.endsOn} onChange={(e) => setYear({ ...year, endsOn: e.target.value })} /></Field>
               <Field label={t.eg.term2} id="y-t"><input id="y-t" className="input" type="date" value={year.term2StartsOn} onChange={(e) => setYear({ ...year, term2StartsOn: e.target.value })} /></Field>
               <Field label={t.eg.breakFrom} id="y-bf"><input id="y-bf" className="input" type="date" value={year.breakFrom} onChange={(e) => setYear({ ...year, breakFrom: e.target.value })} /></Field>
               <Field label={t.eg.breakTo} id="y-bt"><input id="y-bt" className="input" type="date" value={year.breakTo} onChange={(e) => setYear({ ...year, breakTo: e.target.value })} /></Field>
-              <div className="form-actions"><button className="btn primary" type="submit" disabled={act.busy}>{t.eg.addYear}</button></div>
+              <div className="form-actions">
+                <button className="btn primary" type="submit" disabled={act.busy}>{yearId ? t.subj.save : t.eg.addYear}</button>
+                {yearId && <button className="btn" type="button" onClick={closeYear}>{t.common.cancel}</button>}
+              </div>
             </form>
           </div>
         </Section>
@@ -281,20 +303,38 @@ export default function SetupPage() {
           </select>
         </Editor>
 
-        <Editor
+        {times ? (
+          <form className="editor" id="periods" onSubmit={run(() => put('/periods', { periods: times.map(({ id, startTime, endTime }) => ({ id, startTime, endTime })) }), () => { setTimes(null); void periods.reload(); }, t.setup.timesSaved)}>
+            <div className="editor-head"><b>{t.setup.editTimes}</b><span className="num">{times.length}</span></div>
+            {times.map((p) => (
+              <div key={p.id} className="editor-row">
+                <span><span>{t.today.periodN(p.number)}</span></span>
+                <div className="row" style={{ gap: 6 }}>
+                  <TimeInput className="input num" required style={{ width: 80 }} aria-label={`${t.today.periodN(p.number)}: ${t.setup.starts}`} value={p.startTime} onChange={(v) => setTime(p.id, { startTime: v })} />
+                  <TimeInput className="input num" required style={{ width: 80 }} aria-label={`${t.today.periodN(p.number)}: ${t.setup.ends}`} value={p.endTime} onChange={(v) => setTime(p.id, { endTime: v })} />
+                </div>
+              </div>
+            ))}
+            <div className="editor-add">
+              <button className="btn primary" type="submit" disabled={act.busy}>{t.subj.save}</button>
+              <button className="btn" type="button" onClick={() => setTimes(null)}>{t.common.cancel}</button>
+            </div>
+          </form>
+        ) : <Editor
           id="periods"
           title={t.setup.periods}
           rows={(periods.data ?? []).map((p) => ({ key: p.id, a: t.today.periodN(p.number), b: <bdi dir="ltr">{p.startTime}–{p.endTime}</bdi>, remove: remove(`/periods/${p.id}`, periods.reload) }))}
           onAdd={run(() => post('/periods', period), () => { setPeriod({ number: period.number + 1, startTime: period.endTime, endTime: period.endTime }); void periods.reload(); })}
+          extra={!!periods.data?.length && <div className="list-foot"><button type="button" className="btn small" onClick={() => setTimes(periods.data)}>{t.setup.editTimes}</button></div>}
         >
           <input className="input num" type="number" min={1} aria-label={t.setup.number} value={period.number} onChange={(e) => setPeriod({ ...period, number: Number(e.target.value) })} style={{ flex: '0 0 64px' }} />
           <TimeInput className="input num" required aria-label={t.setup.starts} value={period.startTime} onChange={(v) => setPeriod({ ...period, startTime: v })} />
           <TimeInput className="input num" required aria-label={t.setup.ends} value={period.endTime} onChange={(v) => setPeriod({ ...period, endTime: v })} />
-        </Editor>
+        </Editor>}
 
         <SubjectsEditor />
       </div>
-      <GradeSubjectsEditor />
+      <GradeSubjectsEditor classes={classes.data ?? []} />
     </>
   );
 }

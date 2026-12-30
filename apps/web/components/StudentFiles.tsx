@@ -69,9 +69,12 @@ export function fileProblem(f: File, kind: string, t: ReturnType<typeof useI18n>
 }
 
 /** Chooses and uploads papers for a student who isn't saved yet (or, with studentId, one who is). */
-export function PaperPicker({ files, onChange, studentId, saved = [], onSavedChange }: {
+export function PaperPicker({ files, onChange, onBusy, studentId, saved = [], onSavedChange }: {
   files: PaperFile[];
-  onChange: (f: PaperFile[]) => void;
+  /** Takes a change to the list as it is by then: an upload can end after other papers were added or removed. */
+  onChange: (change: (now: PaperFile[]) => PaperFile[]) => void;
+  /** Told while papers are on their way, so the form around it can wait for them. */
+  onBusy?: (busy: boolean) => void;
   studentId?: string;
   saved?: PaperFile[];
   onSavedChange?: () => void;
@@ -81,29 +84,32 @@ export function PaperPicker({ files, onChange, studentId, saved = [], onSavedCha
   const [error, setError] = useState<string | null>(null);
 
   async function add(kind: string, list: FileList | null) {
+    const chosenFiles = Array.from(list ?? []);
+    if (!chosenFiles.length) return;
     setError(null);
-    let next = files;
-    for (const chosen of Array.from(list ?? [])) {
+    // Busy from the first picture being made smaller until the last paper is up.
+    setBusy(kind);
+    onBusy?.(true);
+    for (const chosen of chosenFiles) {
       const f = ACCEPT.split(',').includes(chosen.type) ? await shrink(chosen) : chosen;
       const problem = fileProblem(f, kind, t);
       if (problem) {
         setError(`${f.name}: ${problem}`);
         continue;
       }
-      setBusy(kind);
       try {
         const up = await upload<PaperFile>(studentId ? `/students/${studentId}/files` : '/students/files', f, { kind });
         if (studentId) onSavedChange?.();
         else {
-          next = [...next, { ...up, name: f.name, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined }];
-          onChange(next);
+          const added = { ...up, name: f.name, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined };
+          onChange((now) => [...now, added]);
         }
       } catch (e) {
         setError(`${f.name}: ${x((e as Error).message)}`);
-      } finally {
-        setBusy(null);
       }
     }
+    setBusy(null);
+    onBusy?.(false);
   }
 
   async function removeSaved(f: PaperFile) {
@@ -134,7 +140,7 @@ export function PaperPicker({ files, onChange, studentId, saved = [], onSavedCha
               {mine.map((f) => (
                 <span key={f.id} className="paper">
                   <Thumb src={f.preview} mime={f.mime} label={f.name ?? t.papers.kinds[kind]} onOpen={() => f.preview && window.open(f.preview, '_blank', 'noopener')} />
-                  <button type="button" className="link-btn small" onClick={() => onChange(files.filter((x) => x.id !== f.id))}>{t.common.remove}</button>
+                  <button type="button" className="link-btn small" onClick={() => onChange((now) => now.filter((x) => x.id !== f.id))}>{t.common.remove}</button>
                 </span>
               ))}
               <label className={`btn small${busy === kind ? ' busy' : ''}`}>
