@@ -313,6 +313,7 @@ Each phase ends with something a school can use and pay for. Nothing gets rebuil
 | E30 | Who runs the canteen | The school |
 | F31 | WhatsApp number | One shared number for all schools (parents' mobile codes, bus supervisors' alerts) |
 | F31a | Parent sign-in | Email + password. The school enters the parent's email first; the parent signs up in the app with a code to that email, then a WhatsApp code to their mobile, which is saved as checked (replacing the school's, which is told) |
+| F31b | One mobile on several accounts | Allowed. A teacher can also be a parent, and two parents can share a number. Only the email is unique, because it is what people sign in with |
 | F32 | Channel for parents | App push for everything |
 | F33 | Parents without the app | Not supported; parents must install the app |
 | G34 | Parent accounts | Only the two parents |

@@ -97,7 +97,8 @@ const SECRET = () => {
 // Sign-up tickets are signed with their own key, so one can never be used to sign in.
 const TICKET_SECRET = () => `${SECRET()}:signup-ticket`;
 const hashCode = (target: string, code: string) => createHash('sha256').update(`${target}:${code}:${SECRET()}`).digest('hex');
-const wrongCode = () => new UnauthorizedException('That code is wrong, has expired or was tried too many times. Ask for a new one.');
+// Not 401: both apps take that as "your sign-in has ended" and sign the person out.
+const wrongCode = () => new BadRequestException('That code is wrong, has expired or was tried too many times. Ask for a new one.');
 
 
 /** The school's name for a letter, or a neutral one. */
@@ -183,11 +184,6 @@ export class AuthService {
     await this.spendCode(await this.checkCode(target, purpose, code));
   }
 
-  private async phoneFree(phone: string, userId: string) {
-    const other = await this.prisma.user.findUnique({ where: { phone } });
-    if (other && other.id !== userId) throw new BadRequestException('This mobile number is already used by another account.');
-  }
-
   private async sendPhoneCode(phone: string) {
     await this.limit(phone, CodePurpose.PHONE);
     await this.whatsapp.sendCode(phone, await this.newCode(phone, CodePurpose.PHONE));
@@ -251,11 +247,10 @@ export class AuthService {
   /** Step 2. The emailed code proves the email; the mobile then gets a WhatsApp code. */
   async signupPhone(rawEmail: string, emailCode: string, phone: string) {
     const email = rawEmail.trim().toLowerCase();
-    // A refused mobile must not use the emailed code up: it is spent only once the WhatsApp code is sent.
+    // A mobile that can't be texted now must not use the emailed code up: it is spent only once the WhatsApp code is sent.
     const codeId = await this.checkCode(email, CodePurpose.SIGNUP, emailCode);
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user?.active || user.role !== Role.PARENT || user.passwordHash) throw wrongCode();
-    await this.phoneFree(phone, user.id);
     await this.sendPhoneCode(phone);
     await this.spendCode(codeId);
     const ticket = await this.jwt.signAsync({ sub: user.id, phone, started: Math.floor(Date.now() / 1000) }, { secret: TICKET_SECRET(), expiresIn: TICKET_SECONDS });
@@ -282,7 +277,6 @@ export class AuthService {
     // Counted on the server, per parent: a ticket can be sent again as it is, so it can't hold the count itself.
     await this.limit(`resend:${user.id}`, CodePurpose.PHONE);
     await this.nothingSent(`resend:${user.id}`, CodePurpose.PHONE);
-    await this.phoneFree(phone, user.id);
     await this.sendPhoneCode(phone);
     const next = await this.jwt.signAsync({ sub: user.id, phone, started }, { secret: TICKET_SECRET(), expiresIn: left });
     return { ticket: next, sentTo: phone, expiresInSeconds: CODE_TTL_MS / 1000 };
@@ -294,7 +288,6 @@ export class AuthService {
     await this.useCode(claim.phone, CodePurpose.PHONE, phoneCode);
     const user = await this.prisma.user.findUnique({ where: { id: claim.sub } });
     if (!user?.active || user.passwordHash) throw wrongCode();
-    await this.phoneFree(claim.phone, user.id);
     await this.savePhone(user.id, claim.phone, 'when signing up in the app');
     const done = await this.prisma.user.update({
       where: { id: user.id },
@@ -352,7 +345,6 @@ export class AuthService {
   // ---- a parent changing their mobile ----------------------------------------
 
   async requestPhoneChange(auth: AuthUser, phone: string) {
-    await this.phoneFree(phone, auth.id);
     // Counted per parent as well as per number: each WhatsApp message costs money, and there is no end of numbers to try.
     await this.limit(`change:${auth.id}`, CodePurpose.PHONE);
     await this.nothingSent(`change:${auth.id}`, CodePurpose.PHONE);
@@ -362,7 +354,6 @@ export class AuthService {
 
   async confirmPhoneChange(auth: AuthUser, phone: string, code: string) {
     await this.useCode(phone, CodePurpose.PHONE, code);
-    await this.phoneFree(phone, auth.id);
     const user = await this.savePhone(auth.id, phone, 'in the app');
     return { phone: user.phone, phoneVerifiedAt: user.phoneVerifiedAt };
   }

@@ -1673,6 +1673,16 @@ void main() {
       expect(ended, 1);
     });
 
+    test('a mistyped WhatsApp code does not sign the parent out', () async {
+      SharedPreferences.setMockInitialValues({'token': 't'});
+      final api = Api(await SharedPreferences.getInstance(), MockClient((req) async => http.Response('{"message":"The code has 6 digits."}', 400)));
+      var ended = 0;
+      api.onSessionEnded = () => ended++;
+      await expectLater(api.confirmPhoneChange('+201001234567', '000000'), throwsA(isA<ApiException>()));
+      expect(ended, 0);
+      expect(api.signedIn, isTrue);
+    });
+
     testWidgets('returns to sign-in when the session was ended on another device', (tester) async {
       clock = () => DateTime.utc(2026, 10, 1, 7);
       addTearDown(() => clock = DateTime.now);
@@ -1817,7 +1827,6 @@ void main() {
       'Wrong email or password.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
       'That code is wrong, has expired or was tried too many times. Ask for a new one.': 'الرمز غير صحيح أو انتهت صلاحيته أو تجاوز عدد المحاولات. يُرجى طلب رمز جديد.',
       'Choose a password of at least 8 characters.': 'اختاروا كلمة مرور من 8 أحرف على الأقل.',
-      'This mobile number is already used by another account.': 'رقم الهاتف هذا مستخدم في حساب آخر.',
       'Too many wrong passwords. Try again in 1 minute.': 'تجاوزتم عدد المحاولات المسموح به. يُرجى المحاولة بعد دقيقة واحدة.',
       'Too many wrong passwords. Try again in 14 minutes.': 'تجاوزتم عدد المحاولات المسموح به. يُرجى المحاولة بعد 14 دقيقة.',
       'An excuse can be sent up to 7 days after the absence. For an older one, please contact the school.': 'يمكن إرسال العذر خلال 7 أيام من الغياب. وللأعذار الأقدم، يُرجى التواصل مع المدرسة.',

@@ -166,7 +166,8 @@ model User {
   // How staff are addressed: MR, MS, MRS or DR ("Ms. Hana Nabil", «مس هناء نبيل»).
   honorific    String?
   email        String?  @unique
-  phone        String?  @unique
+  // Not unique: a teacher can also be a parent, and two parents can share a mobile. Nobody signs in with it.
+  phone        String?
   passwordHash String?
   role         Role
   active       Boolean  @default(true)

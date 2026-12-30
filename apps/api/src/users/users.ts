@@ -92,7 +92,7 @@ export class StaffController {
         data: { schoolId, name: dto.name, honorific: dto.honorific, role: dto.role, email: dto.email.toLowerCase(), phone: dto.phone, passwordHash: await hashPassword(dto.password) },
         select: publicUser,
       })
-      .catch((e) => mapPrismaError(e, 'Someone already uses this email or phone number.'));
+      .catch((e) => mapPrismaError(e, 'Someone already uses this email.'));
     await this.audit.log(user, 'staff.create', 'user', created.id, { role: dto.role });
     return created;
   }

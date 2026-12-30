@@ -227,7 +227,7 @@ export class StudentsService {
             passwordHash: dto.password ? await hashPassword(dto.password) : null,
           },
         })
-        .catch((e) => mapPrismaError(e, 'This mobile number belongs to another account.'));
+        .catch((e) => mapPrismaError(e, 'This email belongs to another account.'));
     }
     await tx.studentGuardian.create({ data: { studentId, userId: parent.id, relation: dto.relation } });
     return parent.id;
