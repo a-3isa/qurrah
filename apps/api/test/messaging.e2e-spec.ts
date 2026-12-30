@@ -85,13 +85,13 @@ describe('Messaging (e2e)', () => {
     const student = async (key: string, code: string, classId: string, gender: string, parent: object) => {
       id[key] = (await admin.post('/api/students', { ...(await kid(admin)), gender, code, firstName: key, lastName: 'Test', classId, parent }).expect(201)).body.id;
     };
-    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@msg.eg`, phone: `+2018000000${n}`, password: 'parent-pass' });
+    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@msg.eg`, phone: `+20180000000${n}`, password: 'parent-pass' });
     await student('Ali', 'M1', id.classA, 'MALE', mother(1, 'Rania'));
     await student('Layla', 'M2', id.classA, 'FEMALE', mother(3, 'Nadia'));
     await student('Omar', 'M3', id.classA, 'MALE', mother(4, 'Hoda'));
     await student('Salma', 'M4', id.classB, 'FEMALE', mother(2, 'Dina'));
     // Salma has a father too: p5.
-    await admin.post(`/api/students/${id.Salma}/guardians`, { relation: 'FATHER', name: 'Karim', email: 'p5@msg.eg', phone: '+20180000005', password: 'parent-pass' }).expect(201);
+    await admin.post(`/api/students/${id.Salma}/guardians`, { relation: 'FATHER', name: 'Karim', email: 'p5@msg.eg', phone: '+201800000005', password: 'parent-pass' }).expect(201);
     p1 = await login(app, 'p1@msg.eg', 'parent-pass');
     p2 = await login(app, 'p2@msg.eg', 'parent-pass');
     p3 = await login(app, 'p3@msg.eg', 'parent-pass');

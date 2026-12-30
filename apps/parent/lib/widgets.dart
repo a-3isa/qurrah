@@ -10,13 +10,17 @@ import 'theme.dart';
 /// own left-to-right island inside Arabic text, so it never runs backwards.
 String ltr(String s) => '\u2066$s\u2069';
 
-/// The full number from a field that shows "+20" in front: what the parent
-/// typed if it starts with "+", otherwise Egypt's code and the digits without
-/// the leading zero.
+/// Arabic keyboards type ٠١٢٣; the server reads 0123.
+String latinDigits(String typed) => typed.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}');
+
+/// The full number from a field that shows "+20" in front, however it was
+/// typed: "0100…", "100…", "20100…", "0020100…" and "٠١٠٠…" are all +20100….
+/// A number that starts with "+" or "00" brings its own country. The dashboard
+/// and the import follow the same rule.
 String fullPhone(String typed) {
-  final t = typed.replaceAll(RegExp(r'[\s-]'), '');
-  if (t.startsWith('+')) return t;
-  return '+20${t.replaceFirst(RegExp(r'^0+'), '')}';
+  final t = latinDigits(typed).replaceAll(RegExp(r'[^\d+]'), '').replaceFirst(RegExp('^00'), '+');
+  if (t.startsWith('+')) return t.replaceFirst(RegExp(r'^\+200(?=1)'), '+20');
+  return RegExp(r'^20\d{10}$').hasMatch(t) ? '+$t' : '+20${t.replaceFirst(RegExp('^0+'), '')}';
 }
 
 /// "+20 100 555 0192" from "+201005550192", for reading.
@@ -277,7 +281,11 @@ class _CodeFieldState extends State<CodeField> {
                 autofocus: widget.autofocus,
                 keyboardType: TextInputType.number,
                 autofillHints: const [AutofillHints.oneTimeCode],
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                inputFormatters: [
+                  TextInputFormatter.withFunction((_, next) => next.copyWith(text: latinDigits(next.text))),
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
                 showCursor: false,
                 enableInteractiveSelection: false,
                 decoration: InputDecoration(labelText: widget.label, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),

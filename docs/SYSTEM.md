@@ -47,6 +47,7 @@ This describes every part that exists in the code today. Phase 1 is attendance. 
 
 **Safety rules:**
 - Each request checks the account in the database. A deactivated account is locked out at once, even if it is still signed in somewhere.
+- **A parent signs in while at least one of their children is at the school.** When the last one leaves (section 3), their sign-in ends and the sign-in page says why; when a child comes back, or another is added for them, the same email and password work again.
 - A user only ever sees their own school's data, and a **teacher only their own lessons** (see section 7).
 - **Consent:** a parent must agree to tracking the first time they open the app, before they see anything.
 
@@ -103,8 +104,11 @@ This describes every part that exists in the code today. Phase 1 is attendance. 
   - a parent with two children at the school uses one account (found by email)
   - each parent shows **Signed up in the app / Not signed up yet** and **Mobile checked by WhatsApp / not checked yet**
   - the admin can **restrict** a parent, who then no longer sees that child, or remove the link
+  - until a parent has signed up, the admin can correct their name, email and mobile on the parent's page; a wrong email would keep them out of the app
+- **A child who leaves** is switched off, not deleted: **Has left the school** on their page. They leave the lists, the registers and the counts, and their smart band and places in this year's clubs are freed. **Back at the school** brings them back, with everything recorded before. Those who left are under **Left the school** on the students page. Publish a last report card before recording that they left.
+- **Mobiles** may be typed the way people write them in Egypt: 0100…, 100…, 0020100…, or with Arabic digits. All are saved as +20100…. An Egyptian mobile that isn't +20, 1 and nine more digits is refused.
 - **Import from Excel:** students, parents (mother, father, guardian columns; at least one per student) and strap addresses in one sheet.
-  1. A check step lists every row to fix: missing fields, duplicate codes, unknown classes, a parent without an email, mobiles without a country code, straps already in use.
+  1. A check step lists every row to fix: missing fields, duplicate codes, unknown classes, a parent without an email, mobiles that aren't complete, straps already in use, a parent's email that isn't the one already saved, and students who have left the school.
   2. Nothing is saved until every row is correct.
   3. Importing the same file again updates the existing students.
 - **Devices:**

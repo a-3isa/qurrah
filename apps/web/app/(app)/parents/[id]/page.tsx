@@ -2,12 +2,36 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { post } from '@/lib/api';
+import { patch, post } from '@/lib/api';
+import { fullMobile } from '@/lib/enrol';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { Empty, ErrorNote, Field, Pill, Section, toast } from '@/components/ui';
 import { RELATIONS } from '@/components/ParentFields';
+
+/** Corrects what the school wrote about a parent who hasn't joined yet, above all a wrong email. */
+function FixParent({ parent, onSaved }: { parent: any; onSaved: (p: any) => void }) {
+  const { t } = useI18n();
+  const act = useAction();
+  const [form, setForm] = useState({ name: parent.name as string, email: (parent.email ?? '') as string, phone: (parent.phone ?? '') as string });
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void act.run(async () => {
+      onSaved(await patch(`/parents/${parent.id}`, { name: form.name.trim(), email: form.email.trim(), phone: fullMobile(form.phone) || null }));
+      toast(t.enrol.saved);
+    });
+  };
+  return (
+    <form className="stack" style={{ gap: 12 }} onSubmit={save}>
+      <Field label={t.student.fullName} id="fp-name"><input id="fp-name" className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+      <Field label={t.student.emailRequired} id="fp-email"><input id="fp-email" className="input" type="email" dir="ltr" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+      <Field label={t.student.mobileOptional} id="fp-phone"><input id="fp-phone" className="input num" dir="ltr" inputMode="tel" placeholder="+201001234567" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+      <ErrorNote error={act.error} />
+      <div><button className="btn" type="submit" disabled={act.busy}>{t.enrol.saveEdit}</button></div>
+    </form>
+  );
+}
 
 export default function ParentPage() {
   const { id } = useParams<{ id: string }>();
@@ -105,12 +129,14 @@ export default function ParentPage() {
             <div className="chips">
               {p.emailVerifiedAt ? <Pill tone="P" glyph="✓">{t.student.signedUp}</Pill> : <Pill tone="E" glyph="–">{t.student.notSignedUp}</Pill>}
               {p.phoneVerifiedAt ? <Pill tone="P" glyph="✓">{t.student.mobileChecked}</Pill> : <Pill tone="L" glyph="!">{t.student.mobileNotChecked}</Pill>}
+              {!p.active && <Pill tone="E" glyph="–">{t.parents.closed}</Pill>}
             </div>
             {me.straps && (
               <span className="small"><b>{t.parents.consent}: </b>{p.consentAt ? x(t.parents.consentAgreed(dateTime(p.consentAt))) : t.parents.consentNot}</span>
             )}
             <span className="small muted">{x(t.parents.addedOn(dateTime(p.createdAt)))}</span>
             {!p.emailVerifiedAt && <p className="small muted" style={{ margin: 0, lineHeight: 1.5 }}>{t.student.signupHelp}</p>}
+            {isAdmin && !p.emailVerifiedAt && <FixParent parent={p} onSaved={parent.setData} />}
           </div>
         </Section>
       </div>

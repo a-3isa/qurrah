@@ -15,8 +15,9 @@ export default function StudentsPage() {
   const isAdmin = me.role === 'SCHOOL_ADMIN';
   const [q, setQ] = useState('');
   const [classId, setClassId] = useState('');
+  const [left, setLeft] = useState(false);
   const search = useDebounced(q);
-  const students = useApi<any[]>(`/students?active=true${search ? `&q=${encodeURIComponent(search)}` : ''}${classId ? `&classId=${classId}` : ''}`);
+  const students = useApi<any[]>(`/students?active=${!left}${search ? `&q=${encodeURIComponent(search)}` : ''}${classId ? `&classId=${classId}` : ''}`);
   const classes = useApi<any[]>('/classes');
   return (
     <>
@@ -33,6 +34,10 @@ export default function StudentsPage() {
       <div className="toolbar">
         <input type="search" className="input" aria-label={t.students.search} placeholder={t.students.search} value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 260px' }} />
         <span style={{ minWidth: 200 }}><ClassSelect classes={classes.data} value={classId} onChange={setClassId} empty={t.common.allClasses} /></span>
+        <select className="input" style={{ width: 'auto' }} aria-label={t.students.which} value={left ? 'left' : 'here'} onChange={(e) => setLeft(e.target.value === 'left')}>
+          <option value="here">{t.students.here}</option>
+          <option value="left">{t.students.left}</option>
+        </select>
       </div>
       <ErrorNote error={students.error} />
       <div className="panel scroll">

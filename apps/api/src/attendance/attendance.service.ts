@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit';
 import { NotificationsService } from '../notifications/notifications';
 import { ExcusesService } from '../excuses/excuses';
+import { ownChild } from '../messaging/shared';
 import { AuthUser } from '../auth/auth.decorators';
 import { localParts, zonedTime } from '../common/time';
 import { LocationsService } from '../devices/locations';
@@ -378,14 +379,12 @@ export class AttendanceService {
 
   /** A child's lessons on a day for a parent, if the parent may see this child. */
   async childDay(parentId: string, studentId: string, date: string) {
-    const link = await this.prisma.studentGuardian.findUnique({ where: { studentId_userId: { studentId, userId: parentId } } });
-    if (!link || link.restricted) throw new NotFoundException('Child not found.');
+    const student = await ownChild(this.prisma, parentId, studentId);
     const records = await this.prisma.attendanceRecord.findMany({
       where: { studentId, date: dbDate(date) },
       include: { period: true },
       orderBy: { period: { number: 'asc' } },
     });
-    const student = await this.prisma.student.findUniqueOrThrow({ where: { id: studentId } });
     const lessons = student.classId
       ? await this.prisma.timetableEntry.findMany({
           where: { classId: student.classId, dayOfWeek: weekday(date) },
@@ -409,8 +408,7 @@ export class AttendanceService {
    * with its room and, once taken, its attendance.
    */
   async childToday(parentId: string, studentId: string, date: string, now = new Date()) {
-    const link = await this.prisma.studentGuardian.findUnique({ where: { studentId_userId: { studentId, userId: parentId } } });
-    if (!link || link.restricted) throw new NotFoundException('Child not found.');
+    await ownChild(this.prisma, parentId, studentId);
     const day = dbDate(date);
     const student = await this.prisma.student.findUniqueOrThrow({ where: { id: studentId }, include: { strap: true } });
     const school = await this.school(student.schoolId);

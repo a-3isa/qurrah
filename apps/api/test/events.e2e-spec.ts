@@ -48,11 +48,11 @@ describe('Activities: events, photos and the calendar (e2e)', () => {
     const student = async (key: string, code: string, classId: string, parent: object) => {
       id[key] = (await admin.post('/api/students', { ...(await kid(admin)), code, firstName: key, lastName: 'Test', classId, parent }).expect(201)).body.id;
     };
-    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@evt.eg`, phone: `+20132000${String(n).padStart(3, '0')}`, password: 'parent-pass' });
+    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@evt.eg`, phone: `+201320000${String(n).padStart(3, '0')}`, password: 'parent-pass' });
     await student('Ali', 'E1', id.classA, mother(1, 'Rania'));
     await student('Layla', 'E2', id.classA, mother(3, 'Nadia'));
     await student('Salma', 'E3', id.classB, mother(2, 'Dina'));
-    await admin.post(`/api/students/${id.Ali}/guardians`, { relation: 'FATHER', name: 'Amr', email: 'p4@evt.eg', phone: '+20132000004', password: 'parent-pass' }).expect(201);
+    await admin.post(`/api/students/${id.Ali}/guardians`, { relation: 'FATHER', name: 'Amr', email: 'p4@evt.eg', phone: '+201320000004', password: 'parent-pass' }).expect(201);
     p1 = await login(app, 'p1@evt.eg', 'parent-pass');
     p2 = await login(app, 'p2@evt.eg', 'parent-pass');
     p3 = await login(app, 'p3@evt.eg', 'parent-pass');

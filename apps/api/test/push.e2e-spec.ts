@@ -46,8 +46,8 @@ describe('Push notifications (e2e)', () => {
     const student = async (key: string, code: string, gender: string, parent: object) => {
       id[key] = (await admin.post('/api/students', { ...(await kid(admin)), gender, code, firstName: key, lastName: 'Test', classId, parent }).expect(201)).body.id;
     };
-    await student('Layla', 'P1', 'FEMALE', { relation: 'MOTHER', name: 'Mona', email: 'mona@push.eg', phone: '+20190000001', password: 'parent-pass' });
-    await student('Omar', 'P2', 'MALE', { relation: 'MOTHER', name: 'Hoda', email: 'hoda@push.eg', phone: '+20190000002', password: 'parent-pass' });
+    await student('Layla', 'P1', 'FEMALE', { relation: 'MOTHER', name: 'Mona', email: 'mona@push.eg', phone: '+201900000001', password: 'parent-pass' });
+    await student('Omar', 'P2', 'MALE', { relation: 'MOTHER', name: 'Hoda', email: 'hoda@push.eg', phone: '+201900000002', password: 'parent-pass' });
     mona = await login(app, 'mona@push.eg', 'parent-pass');
     hoda = await login(app, 'hoda@push.eg', 'parent-pass');
     id.mona = (await prisma.user.findFirstOrThrow({ where: { email: 'mona@push.eg' } })).id;

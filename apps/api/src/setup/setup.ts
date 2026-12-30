@@ -430,7 +430,7 @@ export class ClassesController {
   list(@SchoolId() schoolId: string) {
     return this.prisma.class.findMany({
       where: { schoolId },
-      include: { grade: true, homeroomTeacher: { select: { id: true, name: true, honorific: true } }, _count: { select: { students: true } } },
+      include: { grade: true, homeroomTeacher: { select: { id: true, name: true, honorific: true } }, _count: { select: { students: { where: { active: true } } } } },
       orderBy: [{ grade: { order: 'asc' } }, { name: 'asc' }],
     });
   }

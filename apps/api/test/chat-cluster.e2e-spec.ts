@@ -57,7 +57,7 @@ describe('Live chat across servers (e2e)', () => {
     const period = (await admin.post('/api/periods', { number: 1, startTime: '08:00', endTime: '08:45' })).body.id;
     await admin.put(`/api/grades/${grade.id}/subjects/${math}`, {}).expect(200);
     await admin.post('/api/timetable', { classId, dayOfWeek: 0, periodId: period, roomId: room, subjectId: math, teacherId }).expect(201);
-    const studentId = (await admin.post('/api/students', { ...(await kid(admin)), code: 'CL1', firstName: 'Ali', lastName: 'Test', classId, parent: { relation: 'MOTHER', name: 'Rania', email: 'rania@cluster.eg', phone: '+20200000001', password: 'parent-pass' } }).expect(201)).body.id;
+    const studentId = (await admin.post('/api/students', { ...(await kid(admin)), code: 'CL1', firstName: 'Ali', lastName: 'Test', classId, parent: { relation: 'MOTHER', name: 'Rania', email: 'rania@cluster.eg', phone: '+201200000001', password: 'parent-pass' } }).expect(201)).body.id;
     parentId = (await prisma.user.findFirstOrThrow({ where: { email: 'rania@cluster.eg' } })).id;
     teacherB = await login(b, 'hana@cluster.eg', 'teacher-pass');
     parentB = await login(b, 'rania@cluster.eg', 'parent-pass');

@@ -43,7 +43,7 @@ describe('Activities: clubs (e2e)', () => {
     const student = async (key: string, code: string, classId: string, parent: object) => {
       id[key] = (await admin.post('/api/students', { ...(await kid(admin)), code, firstName: key, lastName: 'Test', classId, parent }).expect(201)).body.id;
     };
-    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@act.eg`, phone: `+20130000${String(n).padStart(3, '0')}`, password: 'parent-pass' });
+    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@act.eg`, phone: `+201300000${String(n).padStart(3, '0')}`, password: 'parent-pass' });
     await student('Ali', 'C1', id.classA, mother(1, 'Rania'));
     await student('Layla', 'C2', id.classA, mother(3, 'Nadia'));
     await student('Salma', 'C3', id.classB, mother(2, 'Dina'));

@@ -144,7 +144,29 @@ export class ActivitiesService {
     return promoted;
   }
 
-  private async tellPromoted(schoolId: string, club: { id: string; name: string; nameAr: string | null }, studentIds: string[]) {
+  /** Takes a student out of a club and gives the place to the next in line. One at a time for this club, as when joining. */
+  private async takeOut(tx: Prisma.TransactionClient, club: { id: string; capacity: number }, studentId: string) {
+    await tx.$queryRaw`SELECT id FROM "Activity" WHERE id = ${club.id} FOR UPDATE`;
+    const { count } = await tx.activityEnrolment.updateMany({
+      where: { activityId: club.id, studentId, status: { in: [EnrolmentStatus.ENROLLED, EnrolmentStatus.WAITLISTED] } },
+      data: { status: EnrolmentStatus.WITHDRAWN },
+    });
+    return { count, promoted: count ? await this.promoteNext(tx, club.id, club.capacity) : [] };
+  }
+
+  /** A student who leaves the school gives up their places in this year's clubs. Returns who moved up, for tellPromoted once it is saved. */
+  async leaveSchool(tx: Prisma.TransactionClient, studentId: string) {
+    const clubs = await tx.activity.findMany({
+      where: { archivedAt: null, year: { endsOn: { gte: new Date() } }, enrolments: { some: { studentId, status: { in: [EnrolmentStatus.ENROLLED, EnrolmentStatus.WAITLISTED] } } } },
+      select: { id: true, name: true, nameAr: true, capacity: true },
+      orderBy: { id: 'asc' },
+    });
+    const moved: { club: (typeof clubs)[number]; studentIds: string[] }[] = [];
+    for (const club of clubs) moved.push({ club, studentIds: (await this.takeOut(tx, club, studentId)).promoted });
+    return moved;
+  }
+
+  async tellPromoted(schoolId: string, club: { id: string; name: string; nameAr: string | null }, studentIds: string[]) {
     if (!studentIds.length) return;
     const students = await this.prisma.student.findMany({
       where: { id: { in: studentIds }, schoolId },
@@ -283,12 +305,9 @@ export class ActivitiesService {
     const club = await this.club(schoolId, id);
     this.assertMayManage(user, club);
     const promoted = await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.activityEnrolment.updateMany({
-        where: { activityId: id, studentId, status: { in: [EnrolmentStatus.ENROLLED, EnrolmentStatus.WAITLISTED] } },
-        data: { status: EnrolmentStatus.WITHDRAWN },
-      });
+      const { count, promoted } = await this.takeOut(tx, club, studentId);
       if (!count) throw new NotFoundException('That student isn’t in this club.');
-      return this.promoteNext(tx, id, club.capacity);
+      return promoted;
     });
     await this.audit.log(user, 'activity.withdraw', 'activity', id, { studentId });
     await this.tellPromoted(schoolId, club, promoted);
@@ -419,13 +438,9 @@ export class ActivitiesService {
     const club = await this.prisma.activity.findFirst({ where: { id: activityId, schoolId: child.schoolId } });
     if (!club) throw new NotFoundException('Club not found.');
     const promoted = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "Activity" WHERE id = ${club.id} FOR UPDATE`;
-      const { count } = await tx.activityEnrolment.updateMany({
-        where: { activityId, studentId: childId, status: { in: [EnrolmentStatus.ENROLLED, EnrolmentStatus.WAITLISTED] } },
-        data: { status: EnrolmentStatus.WITHDRAWN },
-      });
+      const { count, promoted } = await this.takeOut(tx, club, childId);
       if (!count) throw new BadRequestException(`${child.firstName} isn’t in this club.`);
-      return this.promoteNext(tx, activityId, club.capacity);
+      return promoted;
     });
     await this.audit.log(user, 'activity.leave', 'activity', activityId, { studentId: childId });
     await this.tellPromoted(child.schoolId, club, promoted);

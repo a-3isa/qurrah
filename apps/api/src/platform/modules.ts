@@ -175,7 +175,7 @@ export class OwnerController {
   async list() {
     const schools = await this.prisma.school.findMany({
       orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { students: true } }, modules: { where: { enabled: true }, select: { key: true } } },
+      include: { _count: { select: { students: { where: { active: true } } } }, modules: { where: { enabled: true }, select: { key: true } } },
     });
     return schools.map(({ modules, _count, ...s }) => ({
       ...s,

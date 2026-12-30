@@ -6,7 +6,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit';
 import { AuthUser, CurrentUser, Roles, SchoolId, SCHOOL_WIDE, STAFF } from '../auth/auth.decorators';
 import { hashPassword } from '../auth/auth';
-import { mapPrismaError } from '../common/validation';
+import { mapPrismaError, MOBILE_MESSAGE, MOBILE_RE } from '../common/validation';
+import { ActivitiesService } from '../activities/activities';
+import { ChatGateway } from '../messaging/chat.gateway';
 import { parseNationalId } from './national-id';
 import { localParts } from '../common/time';
 import { fileSelect, StudentFilesService } from './files';
@@ -17,14 +19,14 @@ export class GuardianDto {
   // The parent signs up in the app with this email, and gets the school's emails at it.
   @IsEmail({}, { message: 'Enter the parent’s email: they sign up in the app with it.' }) email: string;
   // Optional: the parent proves their mobile with a WhatsApp code when signing up, which replaces this.
-  @IsOptional() @Matches(/^\+\d{8,15}$/, { message: 'Enter the mobile number with its country code, like +201001234567.' }) phone?: string;
+  @IsOptional() @Matches(MOBILE_RE, { message: MOBILE_MESSAGE }) phone?: string;
   // Only for demos and tests; parents choose their own password in the app.
   @IsOptional() @IsString() @MinLength(8) password?: string;
 }
 
 export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
+// Not only mobiles: the emergency contact may have a landline.
 const PHONE = /^\+\d{8,15}$/;
-const PHONE_MESSAGE = 'Enter the mobile number with its country code, like +201001234567.';
 
 /** What can be recorded about a student, all of it optional. */
 class StudentDetailsDto {
@@ -36,13 +38,14 @@ class StudentDetailsDto {
   @IsOptional() @IsString() placeOfBirth?: string;
   @IsOptional() @IsString() address?: string;
   @IsOptional() @IsString() previousSchool?: string;
-  @IsOptional() @IsDateString() enrolledOn?: string;
+  // '' is "not known", as for students brought in from Excel.
+  @IsOptional() @ValidateIf((d) => d.enrolledOn !== '') @IsDateString() enrolledOn?: string;
   @IsOptional() @IsIn([...BLOOD_TYPES, '']) bloodType?: string;
   @IsOptional() @IsString() allergies?: string;
   @IsOptional() @IsString() medicalNotes?: string;
   @IsOptional() @IsString() emergencyName?: string;
   @IsOptional() @IsString() emergencyRelation?: string;
-  @IsOptional() @ValidateIf((d) => !!d.emergencyPhone) @Matches(PHONE, { message: PHONE_MESSAGE }) emergencyPhone?: string;
+  @IsOptional() @ValidateIf((d) => !!d.emergencyPhone) @Matches(PHONE, { message: MOBILE_MESSAGE }) emergencyPhone?: string;
 }
 
 export class StudentDto extends StudentDetailsDto {
@@ -86,6 +89,30 @@ export class GuardianAccessDto {
 
 const RELATION_NAME: Record<GuardianRelation, string> = { MOTHER: 'mother', FATHER: 'father', GUARDIAN: 'guardian' };
 
+/** Finds a student by any part of their name or by their code. "Omar Hassan" needs both words, in whichever name they are. */
+export const studentSearch = (q: string): Prisma.StudentWhereInput => ({
+  AND: q.trim().split(/\s+/).map((word) => ({
+    OR: [{ firstName: { contains: word, mode: 'insensitive' } }, { lastName: { contains: word, mode: 'insensitive' } }, { nameAr: { contains: word } }, { code: word }],
+  })),
+});
+
+/**
+ * A parent can sign in while at least one of their children is at the school. Call it, in the same transaction, after
+ * anything that changes that. Returns the parents who can't, whose open chats are to be closed.
+ */
+async function syncParentAccess(tx: Prisma.TransactionClient, parentIds: string[]): Promise<string[]> {
+  if (!parentIds.length) return [];
+  // Two children of one family leaving at the same moment: the second waits here, and then sees the first one gone.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${Prisma.join(parentIds)}) ORDER BY id FOR UPDATE`;
+  const parents = { id: { in: parentIds }, role: Role.PARENT };
+  const childHere = { children: { some: { student: { active: true } } } };
+  await tx.user.updateMany({ where: { ...parents, ...childHere }, data: { active: true } });
+  await tx.user.updateMany({ where: { ...parents, NOT: childHere }, data: { active: false } });
+  const out = (await tx.user.findMany({ where: { ...parents, active: false }, select: { id: true } })).map((p) => p.id);
+  await tx.deviceToken.deleteMany({ where: { userId: { in: out } } });
+  return out;
+}
+
 const studentInclude = {
   class: { select: { id: true, name: true } },
   guardians: { include: { user: { select: { id: true, name: true, phone: true, email: true, phoneVerifiedAt: true, emailVerifiedAt: true } } }, orderBy: { relation: 'asc' } },
@@ -98,6 +125,8 @@ export class StudentsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly files: StudentFilesService,
+    private readonly activities: ActivitiesService,
+    private readonly chat: ChatGateway,
   ) {}
 
   private async checkClass(schoolId: string, classId?: string) {
@@ -119,9 +148,7 @@ export class StudentsService {
         schoolId,
         classId: filter.classId,
         active: filter.active,
-        ...(q
-          ? { OR: [{ firstName: { contains: q, mode: 'insensitive' } }, { lastName: { contains: q, mode: 'insensitive' } }, { code: q }, { nameAr: { contains: q } }] }
-          : {}),
+        ...(q ? studentSearch(q) : {}),
       },
       include: studentInclude,
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
@@ -186,10 +213,22 @@ export class StudentsService {
     await this.checkClass(schoolId, dto.classId || undefined);
     const data = toData(dto);
     await this.checkIdentity(schoolId, { ...before, ...(data as any), id });
-    const student = await this.prisma.student
-      .update({ where: { id }, data: data as any, include: studentInclude })
-      .catch((e) => mapPrismaError(e, 'Another student already has this national number.'));
-    await this.audit.log(user, 'student.update', 'student', id, { ...dto });
+    const moves = dto.active !== undefined && dto.active !== before.active;
+    const { student, promoted, out } = await this.prisma.$transaction(async (tx) => {
+      const student = await tx.student
+        .update({ where: { id }, data: data as any, include: studentInclude })
+        .catch((e) => mapPrismaError(e, 'Another student already has this national number.'));
+      // The record stays, so the child can come back; what others are waiting for is given up.
+      if (moves && !dto.active) await tx.strap.updateMany({ where: { studentId: id }, data: { studentId: null } });
+      const promoted = moves && !dto.active ? await this.activities.leaveSchool(tx, id) : [];
+      const out = moves ? await syncParentAccess(tx, before.guardians.map((g) => g.userId)) : [];
+      return { student, promoted, out };
+    });
+    out.forEach((parentId) => this.chat.disconnectUser(parentId));
+    for (const p of promoted) await this.activities.tellPromoted(schoolId, p.club, p.studentIds);
+    const { active: _active, ...changed } = dto;
+    if (moves) await this.audit.log(user, dto.active ? 'student.return' : 'student.leave', 'student', id);
+    if (Object.keys(changed).length) await this.audit.log(user, 'student.update', 'student', id, changed);
     return student;
   }
 
@@ -199,7 +238,11 @@ export class StudentsService {
    */
   async addGuardian(user: AuthUser, schoolId: string, studentId: string, dto: GuardianDto) {
     const student = await this.get(schoolId, studentId);
-    const parentId = await this.prisma.$transaction((tx) => this.link(tx, schoolId, studentId, student.guardians.map((g) => g.relation), dto));
+    const parentId = await this.prisma.$transaction(async (tx) => {
+      const parentId = await this.link(tx, schoolId, studentId, student.guardians.map((g) => g.relation), dto);
+      if (!student.active) await syncParentAccess(tx, [parentId]);
+      return parentId;
+    });
     await this.audit.log(user, 'guardian.add', 'student', studentId, { parentId, relation: dto.relation });
     return this.get(schoolId, studentId);
   }
@@ -230,6 +273,8 @@ export class StudentsService {
         .catch((e) => mapPrismaError(e, 'This email belongs to another account.'));
     }
     await tx.studentGuardian.create({ data: { studentId, userId: parent.id, relation: dto.relation } });
+    // Their other child had left; with this one they can sign in again.
+    if (!parent.active) await syncParentAccess(tx, [parent.id]);
     return parent.id;
   }
 
@@ -247,8 +292,12 @@ export class StudentsService {
     if (student.guardians.some((g) => g.userId === parentId) && student.guardians.length <= 1) {
       throw new BadRequestException('A student needs at least one parent or guardian. Add another before removing this one.');
     }
-    const { count } = await this.prisma.studentGuardian.deleteMany({ where: { studentId, userId: parentId } });
-    if (!count) throw new NotFoundException('This parent isn’t linked to the student.');
+    const out = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.studentGuardian.deleteMany({ where: { studentId, userId: parentId } });
+      if (!count) throw new NotFoundException('This parent isn’t linked to the student.');
+      return syncParentAccess(tx, [parentId]);
+    });
+    out.forEach((id) => this.chat.disconnectUser(id));
     await this.audit.log(user, 'guardian.remove', 'student', studentId, { parentId });
     return this.get(schoolId, studentId);
   }

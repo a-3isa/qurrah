@@ -6,7 +6,7 @@ import { del, patch, post, timeCairo, todayCairo } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { has, useSession } from '@/lib/session';
-import { Empty, ErrorNote, Pill, Section, StatusPill, Tag, toast } from '@/components/ui';
+import { Empty, ErrorNote, Note, Pill, Section, StatusPill, Tag, toast } from '@/components/ui';
 import { StudentBehaviour } from '@/components/StudentBehaviour';
 import { ABSENCE_TONE, EXCUSE_TONE } from '@/components/Lessons';
 import { BLANK_PARENT, ParentFields, parentBody, RELATIONS } from '@/components/ParentFields';
@@ -53,6 +53,12 @@ export default function StudentPage() {
     if (confirm(t.student.removeConfirm(name))) void act.run(async () => student.setData(await del(`/students/${id}/guardians/${parentId}`)));
   };
 
+  const setActive = (active: boolean) =>
+    act.run(async () => {
+      student.setData(await patch(`/students/${id}`, { active }));
+      toast(active ? t.student.cameBack : t.student.leftSaved);
+    });
+
   if (!student.data) return <ErrorNote error={student.error} />;
   const s = student.data;
   const latin = `${s.firstName} ${s.lastName}`;
@@ -97,9 +103,20 @@ export default function StudentPage() {
         </div>
       </header>
       <ErrorNote error={act.error} />
+      {!s.active && (
+        <Note tone="warn" title={t.student.hasLeft}>
+          {t.student.hasLeftText}
+          {isAdmin && <span style={{ display: 'block', marginTop: 10 }}><button type="button" className="btn small" disabled={act.busy} onClick={() => void setActive(true)}>{t.student.isBack}</button></span>}
+        </Note>
+      )}
       <div className="cols">
         <div className="stack" style={{ gap: 24, minWidth: 0 }}>
-          <Section title={t.enrol.details} aside={isAdmin ? <Link href={`/students/${s.id}/edit`}>{t.enrol.edit}</Link> : undefined}>
+          <Section title={t.enrol.details} aside={isAdmin ? (
+            <span className="row wrap" style={{ gap: 14 }}>
+              <Link href={`/students/${s.id}/edit`}>{t.enrol.edit}</Link>
+              {s.active && <button type="button" className="link-btn small" disabled={act.busy} onClick={() => { if (confirm(t.student.leaveConfirm(name, me.straps))) void setActive(false); }}>{t.student.leave}</button>}
+            </span>
+          ) : undefined}>
             <div className="panel pad">
               <dl className="kv">
                 {details.map(([k, val]) => (

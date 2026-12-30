@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit';
 import { AuthUser, CurrentUser, RequiresModule, Roles, SchoolId } from '../auth/auth.decorators';
 import { normaliseMac } from '../devices/rules';
+import { fullMobile, MOBILE_RE } from '../common/validation';
 import { StudentsService } from './students';
 
 // Columns of the import sheet. Header names are matched ignoring case and spaces.
@@ -31,7 +32,6 @@ const COLUMNS = [
 
 type Row = Partial<Record<(typeof COLUMNS)[number]['key'], string>> & { line: number };
 
-const PHONE = /^\+\d{8,15}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
 
@@ -134,6 +134,7 @@ export class StudentImportService {
       }
       if (r.class && !classes.has(r.class.toLowerCase())) err(`There is no class called “${r.class}”. Add it first or fix the name.`);
       const before = r.code ? existing.get(r.code) : undefined;
+      if (before && !before.active) err(`Student ${r.code} has left the school. Bring them back from their page first, or remove this row.`);
       const family = new Set(before?.guardians.map((g) => g.user.email));
       // A parent needs a name and an email (they sign up in the app with it); the mobile is optional.
       for (const [name, email, phone, who] of [[r.motherName, r.motherEmail, r.motherPhone, 'Mother'], [r.fatherName, r.fatherEmail, r.fatherPhone, 'Father'], [r.guardianName, r.guardianEmail, r.guardianPhone, 'Guardian']] as const) {
@@ -142,11 +143,16 @@ export class StudentImportService {
         if (!email) err(`${who} email is missing: parents sign up in the app with it.`);
         else if (!EMAIL.test(email.trim())) err(`${who} email “${email}” isn’t a valid email address.`);
         else if (taken.has(email.trim().toLowerCase())) err(`${who} email “${email}” belongs to another account.`);
-        const mobile = phone?.replace(/\s/g, '');
-        if (mobile && !PHONE.test(mobile)) err(`${who} mobile “${phone}” needs the country code, like +201001234567.`);
+        if (phone && !MOBILE_RE.test(fullMobile(phone))) err(`${who} mobile “${phone}” needs the country code, like +201001234567.`);
         // The rest would stop the import half way. A mother, father or guardian the child already has is left as they are.
-        if (!email || before?.guardians.some((g) => g.relation === who.toUpperCase())) continue;
+        if (!email) continue;
         const address = email.trim().toLowerCase();
+        const saved = before?.guardians.find((g) => g.relation === who.toUpperCase());
+        if (saved) {
+          // Left as they are without a word, a corrected email would never reach the parent.
+          if (saved.user.email !== address) err(`${who} email “${email}” isn’t the one saved for this student, “${saved.user.email}”. Correct it on the parent’s page, or in the sheet.`);
+          continue;
+        }
         if (family.has(address)) err(`${who} email “${email}” is already used by another parent of this student.`);
         family.add(address);
       }
@@ -194,7 +200,7 @@ export class StudentImportService {
         [GuardianRelation.GUARDIAN, r.guardianName, r.guardianEmail, r.guardianPhone],
       ] as const) {
         if (name && email && !has.has(relation)) {
-          await this.students.addGuardian(user, schoolId, student.id, { relation, name, email: email.trim(), phone: phone ? phone.replace(/\s/g, '') : undefined });
+          await this.students.addGuardian(user, schoolId, student.id, { relation, name, email: email.trim(), phone: phone ? fullMobile(phone) : undefined });
         }
       }
       if (r.strap) {

@@ -565,6 +565,8 @@ class S {
     'File too large': 'حجم الملف أكبر من 5 ميجابايت.',
     // Signing in, signing up, passwords and the mobile number
     'Wrong email or password.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+    'No child on this account is at the school now, so the app is closed for you. If this is a mistake, please contact Student Affairs.':
+        'لا يوجد حاليًا ابن مقيد بالمدرسة على هذا الحساب، لذا تعذّر الدخول إلى التطبيق. إن كان ذلك خطأً، يُرجى التواصل مع شؤون الطلبة.',
     'That code is wrong, has expired or was tried too many times. Ask for a new one.': 'الرمز غير صحيح أو انتهت صلاحيته أو تجاوز عدد المحاولات. يُرجى طلب رمز جديد.',
     'Too many codes. Try again in an hour.': 'تجاوزتم عدد الرموز المسموح به. يُرجى المحاولة بعد ساعة.',
     'Sign-up took too long. Start again.': 'استغرق التسجيل وقتًا طويلًا. يُرجى البدء من جديد.',

@@ -326,6 +326,7 @@ export const en = {
   },
   students: {
     sub: (n: number) => `${n} students`, titleStaff: 'Students', add: 'Add a student', added: (name: string) => `${name} added`,
+    which: 'Which students', here: 'At the school', left: 'Left the school',
     search: 'Search by name or student ID', firstName: 'First name', lastName: 'Family name', nameAr: 'Name in Arabic', code: 'Student ID',
     noClass: 'Not yet assigned', parents: 'Parents', mother: 'Mother', father: 'Father', guardian: 'Guardian', noParent: 'No parent or guardian on file', noMatch: 'No students match.',
     rel: { MOTHER: 'Mother', FATHER: 'Father', GUARDIAN: 'Guardian' } as Record<string, string>,
@@ -343,12 +344,14 @@ export const en = {
     mobileOptional: 'Mobile number (optional)', countryCode: 'Country code', addParentBtn: 'Add parent', parentAdded: 'Parent added',
     signupHelp: 'The parent joins the app with this email; their mobile is verified on WhatsApp and saved here. Until then they show as “Not joined yet”.',
     parentsFull: 'Mother, father and guardian are all on file. Remove one to add another.',
+    leave: 'Has left the school', leftSaved: 'Recorded as having left', hasLeft: 'No longer at the school', hasLeftText: 'The record is kept. Parents with no other child here cannot sign in to the app.', isBack: 'Back at the school', cameBack: 'Back on the school’s lists',
+    leaveConfirm: (name: string, bands: boolean) => `Record that ${name} has left the school?\n\nThe record is kept, so they can come back. ${bands ? 'Their smart band and club places are' : 'Their place in any club is'} given up, and parents with no other child here can no longer sign in to the app. If a last report card is due, please publish it first.`,
   },
   parents: {
     sub: (n: number) => `${n} parents and guardians`, search: 'Search by name, email, mobile or child', noMatch: 'No parents match your search.',
     children: 'Children', noChildren: 'No children linked.', details: 'Details', mobile: 'Mobile number', noMobile: 'No mobile number yet',
     consent: 'Smart band consent', consentAgreed: (d: string) => `Given on the app on ${d}`, consentNot: 'Not yet given on the app', addedOn: (d: string) => `Added ${d}`,
-    addChild: 'Link a sibling', student: 'Student', link: 'Link', linked: 'Child linked', inactive: 'No longer enrolled',
+    addChild: 'Link a sibling', student: 'Student', link: 'Link', linked: 'Child linked', inactive: 'No longer enrolled', closed: 'Cannot sign in: no child at the school',
   },
   classes: {
     sub: (n: number) => `${n} classes`, grade: 'Year group', homeroom: 'Class teacher', students: 'Students', nStudents: (n: number) => `${n} students`,
@@ -508,7 +511,7 @@ export const en = {
     } as Record<string, string>,
     actions: {
       'attendance.mark': 'Marked attendance', 'attendance.away': 'Marked a class away', 'excuse.submit': 'A parent sent an excuse', 'excuse.approve': 'Accepted an excuse', 'excuse.reject': 'Rejected an excuse', 'exception.resolve': 'Resolved a follow-up',
-      'student.create': 'Added a student', 'student.update': 'Changed a student', 'student.import': 'Imported from Excel',
+      'student.create': 'Added a student', 'student.update': 'Changed a student', 'student.leave': 'Recorded that a student left', 'student.return': 'Recorded that a student came back', 'parent.update': 'Corrected a parent’s details', 'student.import': 'Imported from Excel',
       'guardian.add': 'Added a parent', 'guardian.remove': 'Removed a parent', 'guardian.restrict': 'Limited a parent’s access', 'guardian.unrestrict': 'Restored a parent’s access',
       'parent.consent': 'A parent gave smart band consent', 'parent.phone': 'A parent updated their mobile number',
       'staff.create': 'Added a staff member', 'staff.update': 'Changed a staff member',
@@ -905,6 +908,7 @@ export const ar: Dict = {
   },
   students: {
     sub: students, titleStaff: 'الطلاب', add: 'إضافة طالب', added: (name) => `تمت إضافة ${name}`,
+    which: 'عرض الطلاب', here: 'المقيدون بالمدرسة', left: 'غادروا المدرسة',
     search: 'البحث بالاسم أو كود الطالب', firstName: 'الاسم الأول', lastName: 'اسم العائلة', nameAr: 'الاسم بالعربية', code: 'كود الطالب',
     noClass: 'لم يُحدَّد بعد', parents: 'أولياء الأمور', mother: 'الأم', father: 'الأب', guardian: 'الوصي', noParent: 'لا يوجد ولي أمر أو وصي مسجّل', noMatch: 'لا يوجد طلاب مطابقون.',
     rel: { MOTHER: 'الأم', FATHER: 'الأب', GUARDIAN: 'الوصي' },
@@ -922,12 +926,14 @@ export const ar: Dict = {
     mobileOptional: 'رقم الهاتف (اختياري)', countryCode: 'كود الدولة', addParentBtn: 'إضافة', parentAdded: 'تمت إضافة ولي الأمر',
     signupHelp: 'ينضم ولي الأمر إلى التطبيق بهذا البريد الإلكتروني، ويُتحقَّق من رقم هاتفه عبر واتساب ويُحفظ هنا. وإلى ذلك الحين يظهر «لم ينضم بعد».',
     parentsFull: 'الأم والأب والوصي مسجّلون جميعًا. أزل أحدهم لإضافة آخر.',
+    leave: 'تسجيل مغادرة المدرسة', leftSaved: 'تم تسجيل المغادرة', hasLeft: 'لم يعد مقيدًا بالمدرسة', hasLeftText: 'الملف محفوظ. ولا يمكن لولي أمر ليس له ابن آخر بالمدرسة تسجيل الدخول إلى التطبيق.', isBack: 'العودة إلى المدرسة', cameBack: 'تمت الإعادة إلى قوائم المدرسة',
+    leaveConfirm: (name, bands) => `تسجيل مغادرة ${name} للمدرسة؟\n\nيبقى الملف محفوظًا لتسهيل العودة لاحقًا. ${bands ? 'ويُتاح السوار الذكي والمكان في الأندية لغيره' : 'ويُتاح المكان في الأندية لغيره'}، ولا يمكن بعدها لولي أمر ليس له ابن آخر بالمدرسة تسجيل الدخول إلى التطبيق. وإن كانت هناك شهادة أخيرة، يُرجى نشرها أولًا.`,
   },
   parents: {
     sub: (n) => `${n} من أولياء الأمور والأوصياء`, search: 'البحث بالاسم أو البريد أو رقم الهاتف أو اسم الطالب', noMatch: 'لا توجد نتائج مطابقة.',
     children: 'الأبناء', noChildren: 'لا يوجد أبناء مرتبطون.', details: 'البيانات', mobile: 'رقم الهاتف', noMobile: 'لا يوجد رقم هاتف بعد',
     consent: 'الموافقة على السوار الذكي', consentAgreed: (d) => `تمت الموافقة في التطبيق بتاريخ ${d}`, consentNot: 'لم تتم الموافقة في التطبيق بعد', addedOn: (d) => `أُضيف بتاريخ ${d}`,
-    addChild: 'ربط أخ أو أخت', student: 'الطالب', link: 'ربط', linked: 'تم الربط', inactive: 'لم يعد مقيدًا بالمدرسة',
+    addChild: 'ربط أخ أو أخت', student: 'الطالب', link: 'ربط', linked: 'تم الربط', inactive: 'لم يعد مقيدًا بالمدرسة', closed: 'لا يمكن تسجيل الدخول: لا أبناء بالمدرسة',
   },
   classes: {
     sub: (n) => arN(n, 'فصل واحد', 'فصلان', 'فصول', 'فصلًا', 'فصل'), grade: 'الصف الدراسي', homeroom: 'رائد الفصل', students: 'الطلاب', nStudents: students,
@@ -1086,7 +1092,7 @@ export const ar: Dict = {
     },
     actions: {
       'attendance.mark': 'سجّل الحضور', 'attendance.away': 'سجّل فصلًا خارج المدرسة', 'excuse.submit': 'أرسل ولي أمر عذرًا', 'excuse.approve': 'قُبل عذر', 'excuse.reject': 'رُفض عذر', 'exception.resolve': 'أنهى متابعة',
-      'student.create': 'أضاف طالبًا', 'student.update': 'عدّل بيانات طالب', 'student.import': 'استورد من Excel',
+      'student.create': 'أضاف طالبًا', 'student.update': 'عدّل بيانات طالب', 'student.leave': 'سجّل مغادرة طالب', 'student.return': 'سجّل عودة طالب', 'parent.update': 'صحّح بيانات ولي أمر', 'student.import': 'استورد من Excel',
       'guardian.add': 'أضاف ولي أمر', 'guardian.remove': 'أزال ولي أمر', 'guardian.restrict': 'قيّد اطلاع ولي أمر', 'guardian.unrestrict': 'أعاد اطلاع ولي أمر',
       'parent.consent': 'وافق ولي أمر على السوار الذكي', 'parent.phone': 'حدّث ولي أمر رقم هاتفه',
       'staff.create': 'أضاف عضوًا لفريق العمل', 'staff.update': 'عدّل بيانات عضو',
