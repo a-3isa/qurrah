@@ -48,7 +48,7 @@ describe('Excel import (e2e)', () => {
 
   it('previews and reports every problem without writing anything', async () => {
     const file = await sheet([
-      ['1001', 'Layla', 'Hussein', 'ليلى', '4-A', 'Nadia', 'nadia@example.com', '01001234567', undefined, undefined, undefined, 'DC0D30AA4A11'],
+      ['1001', 'Layla', 'Hussein', 'ليلى', '4-A', 'Nadia', 'nadia@example.com', '0100123', undefined, undefined, undefined, 'DC0D30AA4A11'],
       ['1001', 'Twin', 'Row', undefined, '9-Z', 'Mona', undefined, '+201001234500'],
       ['1002', undefined, 'Nobody'],
     ]);
@@ -56,7 +56,7 @@ describe('Excel import (e2e)', () => {
     expect(res.body.imported).toBe(false);
     const messages = res.body.errors.map((e: any) => `${e.row}: ${e.message}`);
     expect(messages).toEqual(expect.arrayContaining([
-      '2: Mother mobile “01001234567” needs the country code, like +201001234567.',
+      '2: Mother mobile “0100123” needs the country code, like +201001234567.',
       '3: Student code 1001 appears twice in the sheet.',
       '3: There is no class called “9-Z”. Add it first or fix the name.',
       '3: Mother email is missing: parents sign up in the app with it.',
@@ -88,6 +88,31 @@ describe('Excel import (e2e)', () => {
     const again = await upload(await sheet([['1001', 'Layla', 'Hussein-Adel', undefined, '4-A']]), false);
     expect(again.body).toEqual(expect.objectContaining({ create: 0, update: 1, imported: true }));
     expect((await admin.get(`/api/students/${layla.id}`)).body.lastName).toBe('Hussein-Adel');
+  });
+
+  it('reads mobiles as people write them in Egypt', async () => {
+    const file = await sheet([
+      ['1021', 'Aya', 'Samy', undefined, '4-A', 'Ola', 'ola@example.com', '01001234567'],
+      ['1022', 'Aya', 'Nagy', undefined, '4-A', 'Eman', 'eman@example.com', '٠١٠٠ ١٢٣ ٤٥٦٧'],
+      ['1023', 'Aya', 'Fathy', undefined, '4-A', 'Nora', 'nora@example.com', '1001234567'], // Excel dropped the zero
+    ]);
+    expect((await upload(file, false)).body).toEqual(expect.objectContaining({ errors: [], imported: true }));
+    const saved = await prisma.user.findMany({ where: { email: { in: ['ola@example.com', 'eman@example.com', 'nora@example.com'] } }, select: { phone: true } });
+    expect(saved.map((u) => u.phone)).toEqual(Array(3).fill('+201001234567'));
+  });
+
+  it('says when a parent’s email isn’t the one saved, and when a student has left', async () => {
+    const layla = (await admin.get('/api/students?q=1001').expect(200)).body[0];
+    await admin.patch(`/api/students/${(await admin.get('/api/students?q=1002').expect(200)).body[0].id}`, { active: false }).expect(200);
+    const res = await upload(await sheet([
+      ['1001', layla.firstName, layla.lastName, undefined, '4-A', 'Nadia', 'nadia.new@example.com'],
+      ['1002', 'Karim', 'Hussein', undefined, '4-A'],
+    ]), false);
+    expect(res.body.imported).toBe(false);
+    expect(res.body.errors).toEqual([
+      { row: 2, message: 'Mother email “nadia.new@example.com” isn’t the one saved for this student, “nadia@example.com”. Correct it on the parent’s page, or in the sheet.' },
+      { row: 3, message: 'Student 1002 has left the school. Bring them back from their page first, or remove this row.' },
+    ]);
   });
 
   it('takes a guardian when a child has no mother or father at the school', async () => {

@@ -115,9 +115,9 @@ export class ChatService {
   }
 
   async listForParent(user: AuthUser) {
-    // A parent restricted for a child no longer sees that child's conversations (decision T4).
+    // A parent restricted for a child, or whose child has left, no longer sees that child's conversations (decision T4).
     const threads = await this.prisma.chatThread.findMany({
-      where: { parentId: user.id, student: { guardians: { some: { userId: user.id, restricted: false } } } },
+      where: { parentId: user.id, student: { active: true, guardians: { some: { userId: user.id, restricted: false } } } },
       include: threadInclude, orderBy: { lastMessageAt: 'desc' }, take: 100,
     });
     return this.withLastAndUnread(threads, user);
@@ -150,8 +150,8 @@ export class ChatService {
     const thread = user.schoolId ? await this.prisma.chatThread.findFirst({ where: { id: threadId, schoolId: user.schoolId }, include: threadInclude }) : null;
     const missing = new NotFoundException('Conversation not found.');
     if (!thread) throw missing;
-    const link = await this.prisma.studentGuardian.findUnique({ where: { studentId_userId: { studentId: thread.studentId, userId: thread.parentId } }, select: { restricted: true } });
-    const parentAllowed = !!link && !link.restricted;
+    const link = await this.prisma.studentGuardian.findUnique({ where: { studentId_userId: { studentId: thread.studentId, userId: thread.parentId } }, select: { restricted: true, student: { select: { active: true } } } });
+    const parentAllowed = !!link && !link.restricted && link.student.active;
     if (user.role === Role.PARENT) {
       if (thread.parentId !== user.id || !parentAllowed) throw missing;
       return { thread, own: true, canReply: true };

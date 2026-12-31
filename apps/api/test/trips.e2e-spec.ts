@@ -50,12 +50,12 @@ describe('Activities: trips and permission slips (e2e)', () => {
     const student = async (key: string, code: string, classId: string, parent: object) => {
       id[key] = (await admin.post('/api/students', { ...(await kid(admin)), code, firstName: key, lastName: 'Test', classId, parent }).expect(201)).body.id;
     };
-    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@trip.eg`, phone: `+20131000${String(n).padStart(3, '0')}`, password: 'parent-pass' });
+    const mother = (n: number, name: string) => ({ relation: 'MOTHER', name, email: `p${n}@trip.eg`, phone: `+201310000${String(n).padStart(3, '0')}`, password: 'parent-pass' });
     await student('Ali', 'T1', id.classA, mother(1, 'Rania'));
     await student('Layla', 'T2', id.classA, mother(3, 'Nadia'));
     await student('Salma', 'T3', id.classB, mother(2, 'Dina'));
     await student('Omar', 'T4', id.classC, mother(4, 'Heba'));
-    await admin.post(`/api/students/${id.Salma}/guardians`, { relation: 'FATHER', name: 'Amr', email: 'p5@trip.eg', phone: '+20131000005', password: 'parent-pass' }).expect(201);
+    await admin.post(`/api/students/${id.Salma}/guardians`, { relation: 'FATHER', name: 'Amr', email: 'p5@trip.eg', phone: '+201310000005', password: 'parent-pass' }).expect(201);
     p1 = await login(app, 'p1@trip.eg', 'parent-pass');
     p2 = await login(app, 'p2@trip.eg', 'parent-pass');
     p3 = await login(app, 'p3@trip.eg', 'parent-pass');
@@ -160,7 +160,7 @@ describe('Activities: trips and permission slips (e2e)', () => {
       const sheet = (await admin.get(`/api/trips/${id.trip}/consents`).expect(200)).body;
       expect(sheet.rows.map((r: any) => [r.name, r.decision])).toEqual([['Ali Test', 'DECLINED'], ['Layla Test', null], ['Salma Test', 'GIVEN']]);
       expect(sheet.rows[2]).toEqual(expect.objectContaining({ signedName: 'Dina Hassan', signedBy: 'Dina', note: 'Allergic to nuts.' }));
-      expect(sheet.rows[2].parents.map((p: any) => p.phone).sort()).toEqual(['+20131000002', '+20131000005']);
+      expect(sheet.rows[2].parents.map((p: any) => p.phone).sort()).toEqual(['+201310000002', '+201310000005']);
       await leader.get(`/api/trips/${id.trip}/consents`).expect(200);
       await homeroom.get(`/api/trips/${id.trip}/consents`).expect(200); // class teacher of 4-B
       await stranger.get(`/api/trips/${id.trip}/consents`).expect(403);

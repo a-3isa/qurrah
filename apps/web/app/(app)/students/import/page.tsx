@@ -28,10 +28,14 @@ export default function ImportPage() {
   };
   const commit = async () => {
     if (!file) return;
-    if (await act.run(async () => setReport(await upload<Report>('/students/import', file)))) {
+    await act.run(async () => {
+      const done = await upload<Report>('/students/import', file);
+      setReport(done);
+      // Something changed since the check (a class renamed, a student added): nothing was saved, and step 3 lists the problems.
+      if (!done.imported) return;
       toast(t.imp.doneToast);
       setStep(4);
-    }
+    });
   };
   const badRows = report ? new Set(report.errors.map((e) => e.row)).size : 0;
   const steps = [t.imp.step1, t.imp.step2, t.imp.step3, t.imp.step4];
@@ -89,7 +93,7 @@ export default function ImportPage() {
             )}
             <div className="row wrap">
               <button type="button" className="btn primary" disabled={!!report.errors.length || act.busy} onClick={commit}>{t.imp.importN(report.rows)}</button>
-              <button type="button" className="btn" onClick={() => setStep(2)}>{t.imp.uploadFixed}</button>
+              <button type="button" className="btn" onClick={() => { setFile(null); setReport(null); setStep(2); }}>{t.imp.uploadFixed}</button>
             </div>
           </>
         )}

@@ -375,8 +375,12 @@ void main() {
   });
 
   test('phone numbers', () {
-    expect(fullPhone('0100 555 0192'), '+201005550192');
+    // The same list is tested in the API (common/validation.spec.ts) and the dashboard (lib/enrol.test.ts).
+    for (final typed in ['0100 123 4567', '100 123 4567', '+20 100 123 4567', '0020 100-123-4567', '201001234567', '+20 0100 123 4567', '٠١٠٠ ١٢٣ ٤٥٦٧', '٠٠٢٠١٠٠١٢٣٤٥٦٧']) {
+      expect(fullPhone(typed), '+201001234567', reason: typed);
+    }
     expect(fullPhone('+966 50 123 4567'), '+966501234567');
+    expect(fullPhone('00966 50 123 4567'), '+966501234567');
     expect(prettyPhone('+201005550192'), '+20 100 555 0192');
   });
 
@@ -1952,6 +1956,47 @@ void main() {
     expect(field.flagsCollection.isTextField, isTrue);
     expect(field.label, contains('Code from the email'));
     semantics.dispose();
+  });
+
+  testWidgets('a code typed with Arabic digits is read', (tester) async {
+    final code = TextEditingController();
+    await tester.pumpWidget(MaterialApp(theme: Brand.theme(Brightness.light, arabic: false), home: Scaffold(body: CodeField(controller: code, label: 'Code'))));
+    await tester.enterText(find.byType(TextField), '١٢٣٤٥٦');
+    expect(code.text, '123456');
+  });
+
+  testWidgets('Back from the WhatsApp code leads out of sign-up, not round in a circle', (tester) async {
+    final client = MockClient((req) async => http.Response('{"sent":true,"ticket":"t1"}', 201, headers: {'content-type': 'application/json'}));
+    await start(tester, {'lang': 'en'}, client);
+    await tester.ensureVisible(find.text(S.en.createAccount));
+    await tester.tap(find.text(S.en.createAccount));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'dina@example.com');
+    await tester.tap(find.text(S.en.sendMe));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '123456');
+    await tester.enterText(find.byType(TextField).last, '0100 555 0192');
+    await tester.tap(find.text(S.en.sendWa));
+    await tester.pumpAndSettle();
+    expect(find.text(S.en.waTitle), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text(S.en.back));
+      await tester.pumpAndSettle();
+    }
+    expect(find.widgetWithText(FilledButton, S.en.signIn), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a parent whose child has left the school is told so, in Arabic too', (tester) async {
+    const said = 'No child on this account is at the school now, so the app is closed for you. If this is a mistake, please contact Student Affairs.';
+    final client = MockClient((req) async => http.Response('{"message":"$said"}', 403, headers: {'content-type': 'application/json; charset=utf-8'}));
+    await start(tester, {'lang': 'ar'}, client);
+    await tester.enterText(find.byType(TextField).at(0), 'dina@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'her-password');
+    await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لا يوجد حاليًا ابن مقيد بالمدرسة على هذا الحساب'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a poll from the school reads fully in Arabic in the list', (tester) async {

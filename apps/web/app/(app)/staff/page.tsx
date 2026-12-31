@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { patch, post } from '@/lib/api';
+import { fullMobile } from '@/lib/enrol';
 import { useAction, useApi } from '@/lib/hooks';
 import { HONORIFICS, useI18n } from '@/lib/i18n';
 import { Dict } from '@/lib/strings';
@@ -21,7 +22,7 @@ export default function StaffPage() {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (await act.run(() => post('/staff', { ...form, honorific: form.honorific || undefined, phone: form.phone || undefined }))) {
+    if (await act.run(() => post('/staff', { ...form, honorific: form.honorific || undefined, phone: fullMobile(form.phone) || undefined }))) {
       toast(t.staff.added(staffName({ name: form.name, honorific: form.honorific })));
       setForm({ ...BLANK, role: form.role });
       setAdding(false);

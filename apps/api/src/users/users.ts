@@ -1,11 +1,11 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Module, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@prisma/client';
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit';
 import { AuthUser, CurrentUser, Roles, SchoolId } from '../auth/auth.decorators';
 import { hashPassword } from '../auth/auth';
-import { mapPrismaError } from '../common/validation';
+import { mapPrismaError, MOBILE_MESSAGE, MOBILE_RE } from '../common/validation';
 import { ChatGateway } from '../messaging/chat.gateway';
 import { ChatGatewayModule } from '../messaging/chat-gateway.module';
 
@@ -20,7 +20,7 @@ export class CreateStaffDto {
   @IsOptional() @IsIn(HONORIFICS) honorific?: (typeof HONORIFICS)[number];
   @IsIn(STAFF_ROLES) role: (typeof STAFF_ROLES)[number];
   @IsEmail() email: string;
-  @IsOptional() @IsString() phone?: string;
+  @IsOptional() @Matches(MOBILE_RE, { message: MOBILE_MESSAGE }) phone?: string;
   @IsString() @MinLength(8) password: string;
 }
 

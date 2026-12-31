@@ -8,13 +8,13 @@ import { sniff } from '../students/files';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-/** The child, if this parent may act for them: a missing or restricted link is "not found" (decision T4). */
+/** The child, if this parent may act for them: a missing or restricted link, or a child who has left the school, is "not found" (decision T4). */
 export async function ownChild(prisma: PrismaService, parentId: string, studentId: string) {
   const link = await prisma.studentGuardian.findUnique({
     where: { studentId_userId: { studentId, userId: parentId } },
     include: { student: { include: { class: { select: { id: true, name: true } } } } },
   });
-  if (!link || link.restricted) throw new NotFoundException('Child not found.');
+  if (!link || link.restricted || !link.student.active) throw new NotFoundException('Child not found.');
   return link.student;
 }
 

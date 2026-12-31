@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpException, HttpStatus, Injectable, Module, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpException, HttpStatus, Injectable, Module, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { CodePurpose, Role } from '@prisma/client';
 import { IsEmail, IsString, Matches, MinLength } from 'class-validator';
@@ -16,9 +16,7 @@ import { LoginThrottleService } from './login-throttle';
 import { passwordMatches } from './password';
 import { SESSION_DAYS } from './session';
 import { WhatsAppService } from './whatsapp';
-
-const PHONE = /^\+\d{8,15}$/;
-const PHONE_MESSAGE = 'Enter the mobile number with its country code, like +201001234567.';
+import { MOBILE_MESSAGE, MOBILE_RE } from '../common/validation';
 
 export class LoginDto {
   @IsString()
@@ -38,7 +36,7 @@ export class SignupPhoneDto extends EmailDto {
   @Matches(/^\d{6}$/, { message: 'The code has 6 digits.' })
   emailCode: string;
 
-  @Matches(PHONE, { message: PHONE_MESSAGE })
+  @Matches(MOBILE_RE, { message: MOBILE_MESSAGE })
   phone: string;
 }
 
@@ -58,7 +56,7 @@ export class SignupResendDto {
   @IsString()
   ticket: string;
 
-  @Matches(PHONE, { message: PHONE_MESSAGE })
+  @Matches(MOBILE_RE, { message: MOBILE_MESSAGE })
   phone: string;
 }
 
@@ -72,7 +70,7 @@ export class ResetPasswordDto extends EmailDto {
 }
 
 export class PhoneDto {
-  @Matches(PHONE, { message: PHONE_MESSAGE })
+  @Matches(MOBILE_RE, { message: MOBILE_MESSAGE })
   phone: string;
 }
 
@@ -131,9 +129,13 @@ export class AuthService {
   async login(login: string, password: string, address = 'unknown') {
     const email = login.trim().toLowerCase();
     await this.throttle.check(email, address);
-    const user = await this.prisma.user.findFirst({ where: { email, active: true } });
+    const user = await this.prisma.user.findUnique({ where: { email } });
     const ok = await passwordMatches(user?.passwordHash, password);
-    if (!user || !ok) {
+    // A parent with no child at the school now. Only someone who knows the password is told so.
+    if (ok && user?.role === Role.PARENT && !user.active) {
+      throw new ForbiddenException('No child on this account is at the school now, so the app is closed for you. If this is a mistake, please contact Student Affairs.');
+    }
+    if (!user?.active || !ok) {
       await this.throttle.fail(email, address);
       throw new UnauthorizedException('Wrong email or password.');
     }
@@ -253,11 +255,11 @@ export class AuthService {
     if (!user?.active || user.role !== Role.PARENT || user.passwordHash) throw wrongCode();
     await this.sendPhoneCode(phone);
     await this.spendCode(codeId);
-    const ticket = await this.jwt.signAsync({ sub: user.id, phone, started: Math.floor(Date.now() / 1000) }, { secret: TICKET_SECRET(), expiresIn: TICKET_SECONDS });
+    const ticket = await this.jwt.signAsync({ sub: user.id, email, phone, started: Math.floor(Date.now() / 1000) }, { secret: TICKET_SECRET(), expiresIn: TICKET_SECONDS });
     return { ticket, sentTo: phone, expiresInSeconds: CODE_TTL_MS / 1000 };
   }
 
-  private async readTicket(ticket: string): Promise<{ sub: string; phone: string; iat: number; started?: number }> {
+  private async readTicket(ticket: string): Promise<{ sub: string; email?: string; phone: string; iat: number; started?: number }> {
     try {
       return await this.jwt.verifyAsync(ticket, { secret: TICKET_SECRET() });
     } catch {
@@ -273,12 +275,12 @@ export class AuthService {
     const left = started + TICKET_SECONDS - Math.floor(Date.now() / 1000);
     if (left <= 0) throw new UnauthorizedException('Sign-up took too long. Start again.');
     const user = await this.prisma.user.findUnique({ where: { id: claim.sub } });
-    if (!user?.active || user.passwordHash) throw new UnauthorizedException('Sign-up took too long. Start again.');
+    if (!user?.active || user.passwordHash || (claim.email && user.email !== claim.email)) throw new UnauthorizedException('Sign-up took too long. Start again.');
     // Counted on the server, per parent: a ticket can be sent again as it is, so it can't hold the count itself.
     await this.limit(`resend:${user.id}`, CodePurpose.PHONE);
     await this.nothingSent(`resend:${user.id}`, CodePurpose.PHONE);
     await this.sendPhoneCode(phone);
-    const next = await this.jwt.signAsync({ sub: user.id, phone, started }, { secret: TICKET_SECRET(), expiresIn: left });
+    const next = await this.jwt.signAsync({ sub: user.id, email: claim.email, phone, started }, { secret: TICKET_SECRET(), expiresIn: left });
     return { ticket: next, sentTo: phone, expiresInSeconds: CODE_TTL_MS / 1000 };
   }
 
@@ -287,7 +289,8 @@ export class AuthService {
     const claim = await this.readTicket(ticket);
     await this.useCode(claim.phone, CodePurpose.PHONE, phoneCode);
     const user = await this.prisma.user.findUnique({ where: { id: claim.sub } });
-    if (!user?.active || user.passwordHash) throw wrongCode();
+    // The school may have corrected the email since: whoever proved the old one is not this parent.
+    if (!user?.active || user.passwordHash || (claim.email && user.email !== claim.email)) throw wrongCode();
     await this.savePhone(user.id, claim.phone, 'when signing up in the app');
     const done = await this.prisma.user.update({
       where: { id: user.id },

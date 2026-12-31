@@ -24,6 +24,18 @@ export function parseNationalId(raw: string, lang: 'en' | 'ar' = 'en') {
   return { dateOfBirth: d.toISOString().slice(0, 10), place: gov[lang === 'ar' ? 1 : 0], gender: Number(id[12]) % 2 === 1 ? 'MALE' : 'FEMALE' };
 }
 
+/**
+ * A mobile as people write it, with its country code (the same rule as the API's import and the parent app):
+ * "٠١٠٠ ١٢٣ ٤٥٦٧", "0020 100 123 4567", "20100…" and "100…" are all +20100…. A number that starts with + or 00 brings
+ * its own country, whatever is chosen in the list. '' stays ''.
+ */
+export function fullMobile(typed: string, code = '+20'): string {
+  const t = typed.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[^\d+]/g, '').replace(/^00/, '+');
+  if (!t) return '';
+  if (t.startsWith('+')) return t.replace(/^\+200(?=1)/, '+20');
+  return code === '+20' && /^20\d{10}$/.test(t) ? `+${t}` : `${code}${t.replace(/^0+/, '')}`;
+}
+
 // Countries, Egypt and its neighbours first; names come from the browser in the page's language.
 const FIRST = ['EG', 'SA', 'AE', 'KW', 'QA', 'JO', 'LB', 'SY', 'PS', 'IQ', 'SD', 'LY', 'YE', 'GB', 'US'];
 const ALL = 'AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI KH CM CA CV CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IR IQ IE IT JM JP JO KZ KE KI KP KR KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VE VN YE ZM ZW'.split(' ');

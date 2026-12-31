@@ -1,7 +1,7 @@
 'use client';
 import { FormEvent, useMemo, useState } from 'react';
 import { patch, post, todayCairo } from '@/lib/api';
-import { ageOnFirstOctober, countries, nextCode, parseNationalId } from '@/lib/enrol';
+import { ageOnFirstOctober, countries, fullMobile, nextCode, parseNationalId } from '@/lib/enrol';
 import { useAction, useApi } from '@/lib/hooks';
 import { useI18n } from '@/lib/i18n';
 import { BLANK_PARENT, ParentFields, parentBody, ParentForm, RELATIONS } from './ParentFields';
@@ -62,7 +62,7 @@ export function StudentForm({ student, onSaved, onCancel }: { student?: any; onS
       // The national number belongs to Egyptians; for others the hidden field is cleared.
       if (k === 'nationalId' && !egyptian) value = '';
       // A local mobile like 0101 111 2222 is written with the country code.
-      if (k === 'emergencyPhone' && value) value = value.replace(/[\s-]/g, '').replace(/^00/, '+').replace(/^0(?=1)/, '+20');
+      if (k === 'emergencyPhone') value = fullMobile(value);
       // When adding, leave out what wasn't filled; when editing, '' clears it.
       if (value || editing) body[k] = value;
     }

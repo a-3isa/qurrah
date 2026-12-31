@@ -139,7 +139,8 @@ class _LoginScreenState extends State<LoginScreen> {
             title: _ticket == null ? s.checkEmail : s.mobileWa,
             sub: _ticket == null ? s.codeSub : null,
             em: _ticket == null ? _emailText : null,
-            onBack: () => _ticket == null ? _go(_Mode.create1) : setState(() => _mode = _Mode.create3),
+            // Not to step 3, whose own Back comes here: a parent would go round between the two. Step 1 starts afresh.
+            onBack: () => _go(_Mode.create1),
             children: [
               ...error,
               if (_ticket == null) CodeField(controller: _emailCode, label: s.codeFromEmail, autofocus: true),

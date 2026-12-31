@@ -1,4 +1,5 @@
 'use client';
+import { fullMobile } from '@/lib/enrol';
 import { useI18n } from '@/lib/i18n';
 import { Field } from './ui';
 
@@ -11,8 +12,8 @@ export const BLANK_PARENT: ParentForm = { relation: 'MOTHER', name: '', email: '
 /** The body the API takes for a parent, or null when the email is missing. */
 export function parentBody(f: ParentForm) {
   if (!f.email.trim() || !f.email.includes('@')) return null;
-  const digits = f.phone.replace(/\D/g, '').replace(/^0+/, '');
-  return { relation: f.relation, name: f.name.trim(), email: f.email.trim(), ...(digits ? { phone: `${f.code}${digits}` } : {}) };
+  const phone = fullMobile(f.phone, f.code);
+  return { relation: f.relation, name: f.name.trim(), email: f.email.trim(), ...(phone ? { phone } : {}) };
 }
 
 /** Relation, name, email and mobile of a parent or guardian. */

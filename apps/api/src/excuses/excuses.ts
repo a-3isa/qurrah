@@ -9,6 +9,7 @@ import { AuthUser, CurrentUser, RequiresModule, Roles, SchoolId, SCHOOL_WIDE } f
 import { DATE_RE, dbDate, isoDate } from '../common/dates';
 import { localParts } from '../common/time';
 import { NotificationsService } from '../notifications/notifications';
+import { ownChild } from '../messaging/shared';
 import { sniff } from '../students/files';
 import { staffText } from '../common/staff-text';
 import { atSchool, atSchoolKey } from '../attendance/at-school';
@@ -79,20 +80,10 @@ export class ExcusesService {
     return this.prisma.user.findMany({ where: { schoolId, role: Role.SCHOOL_ADMIN, active: true }, select: { id: true } });
   }
 
-  /** The child, if this parent may act for them. */
-  private async ownChild(parentId: string, studentId: string) {
-    const link = await this.prisma.studentGuardian.findUnique({
-      where: { studentId_userId: { studentId, userId: parentId } },
-      include: { student: { include: { class: { select: { name: true } } } } },
-    });
-    if (!link || link.restricted) throw new NotFoundException('Child not found.');
-    return link.student;
-  }
-
   // ---- parent --------------------------------------------------------------
 
   async submit(user: AuthUser, studentId: string, dto: SubmitExcuseDto, file: Express.Multer.File | undefined, now = new Date()) {
-    const student = await this.ownChild(user.id, studentId);
+    const student = await ownChild(this.prisma, user.id, studentId);
     const school = await this.school(student.schoolId);
     const today = localParts(now, school.timezone).date;
     if (dto.toDate < dto.fromDate) throw new BadRequestException('The last day can’t be before the first day.');
@@ -143,13 +134,13 @@ export class ExcusesService {
   }
 
   async listForParent(user: AuthUser, studentId: string) {
-    await this.ownChild(user.id, studentId);
+    await ownChild(this.prisma, user.id, studentId);
     return (await this.prisma.excuse.findMany({ where: { studentId }, select: excuseView, orderBy: { createdAt: 'desc' }, take: 100 })).map(present);
   }
 
   /** "Do you know your child isn't at school?" Yes: the parent will send an excuse. No: the school is told to find the child. */
   async answerCheck(user: AuthUser, studentId: string, dto: AbsenceCheckDto, now = new Date()) {
-    const student = await this.ownChild(user.id, studentId);
+    const student = await ownChild(this.prisma, user.id, studentId);
     const notice = await this.prisma.absenceNotice.findUnique({ where: { studentId_date: { studentId, date: dbDate(dto.date) } } });
     if (!notice) throw new NotFoundException('There is nothing to answer for that day.');
     if (notice.answer) {
