@@ -8,6 +8,7 @@ const DATE = '2030-03-05';
 let now: { classId: string; periodId: string } | null;
 let fail: boolean;
 let saved: Record<string, string>;
+let saving: Promise<void> | undefined;
 const CLASS: Record<string, string> = { c1: '4-A', c2: '4-B' };
 const roster = (classId: string) => ({
   mode: 'MANUAL', lessonState: 'now', gatewayWorking: false, canEdit: true, schoolDay: true, readOnlyReason: null,
@@ -27,6 +28,7 @@ vi.mock('@/lib/api', async (orig) => ({
     return roll ? roster(roll[1]) : { open: true };
   },
   put: async (path: string, body: any) => {
+    await saving;
     for (const m of body.marks) saved[m.studentId] = m.status;
     return roster(path.split('/')[3]);
   },
@@ -50,6 +52,7 @@ beforeEach(() => {
   now = { classId: 'c1', periodId: 'p1' };
   fail = false;
   saved = {};
+  saving = undefined;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -95,4 +98,16 @@ it('moves on when a tap on a saved register was undone, as there is nothing to s
   expect(heading()).toContain('4-A'); // a real change is still kept
   fireEvent.click(mark('Ali', 'PRESENT'));
   await waitFor(() => expect(heading()).toContain('4-B'));
+});
+
+it('takes no taps while the register is saving, as they would be lost', async () => {
+  await open(false);
+  let done = () => {};
+  saving = new Promise((r) => { done = r; });
+  fireEvent.click(screen.getByRole('button', { name: en.att.saveN(2) }));
+  await waitFor(() => expect((mark('Ali') as HTMLButtonElement).disabled).toBe(true));
+  done();
+  await waitFor(() => expect((mark('Ali') as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(mark('Ali'));
+  expect(mark('Ali').getAttribute('aria-checked')).toBe('true');
 });

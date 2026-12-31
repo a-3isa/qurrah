@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AttendanceMode, AttendanceSource, AttendanceStatus, ExceptionStatus, ExceptionType, Prisma, Role } from '@prisma/client';
+import { AttendanceMode, AttendanceSource, AttendanceStatus, ExceptionStatus, ExceptionType, ExcuseStatus, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit';
 import { NotificationsService } from '../notifications/notifications';
@@ -217,7 +217,7 @@ export class AttendanceService {
     );
     // A day with an approved excuse stays excused even if someone marks the child absent.
     await this.excuses.applyApproved(schoolId, { studentIds: marks.map((m) => m.studentId), date });
-    await this.clearLessonAlerts(user, schoolId, periodId, date, marks, slot);
+    await this.clearLessonAlerts(user, schoolId, periodId, date, marks, slot, date === localParts(now, school.timezone).date);
     await this.resolveRegisterReminder(user, schoolId, classId, periodId, date, inClass.size, now);
     await this.audit.log(user, 'attendance.mark', 'attendance', `${classId}:${periodId}:${date}`, {
       marks: marks.map((m) => ({ studentId: m.studentId, status: m.status, reason: m.reason ?? null })),
@@ -237,9 +237,10 @@ export class AttendanceService {
 
   /**
    * A child the parents were told was missing from this lesson has now been
-   * marked in it (a forgotten strap, say): close the alert and tell them.
+   * marked in it (a forgotten strap, say): close the alert and tell them. "Is now in Math" is only
+   * true today: correcting an earlier day closes the alert without a message.
    */
-  private async clearLessonAlerts(user: AuthUser, schoolId: string, periodId: string, date: string, marks: Mark[], slot: Awaited<ReturnType<AttendanceService['loadSlot']>>) {
+  private async clearLessonAlerts(user: AuthUser, schoolId: string, periodId: string, date: string, marks: Mark[], slot: Awaited<ReturnType<AttendanceService['loadSlot']>>, isToday: boolean) {
     const inClass = marks.filter((m) => m.status === AttendanceStatus.PRESENT || m.status === AttendanceStatus.LATE).map((m) => m.studentId);
     if (!inClass.length) return;
     const open = await this.prisma.attendanceException.findMany({
@@ -251,6 +252,7 @@ export class AttendanceService {
         where: { id: e.id },
         data: { status: ExceptionStatus.RESOLVED, resolvedById: user.id, resolvedAt: new Date(), note: 'Marked present in the lesson' },
       });
+      if (!isToday) continue;
       const s = e.student!;
       const where = slot.lesson ? `${slot.lesson.subject.name} in ${slot.lesson.room.name}` : `period ${slot.period.number}`;
       await this.notifications.notify(
@@ -487,8 +489,9 @@ export class AttendanceService {
           active: true,
           attendance: { some: { date: day, status: AttendanceStatus.ABSENT }, none: { date: day, status: { in: ACCOUNTED } } },
           absenceNotices: { none: { date: day } },
-          // A parent who already sent an excuse for this day isn't asked again.
-          excuses: { none: { fromDate: { lte: day }, toDate: { gte: day } } },
+          // A parent who already sent an excuse for this day isn't asked again. One refused before the notice
+          // time covers nothing: the child was expected at school. Refused later, the parent had kept them home.
+          excuses: { none: { fromDate: { lte: day }, toDate: { gte: day }, OR: [{ status: { not: ExcuseStatus.REJECTED } }, { decidedAt: { gte: zonedTime(date, school.absenceNoticeTime, school.timezone) } }] } },
         },
         include: { guardians: { where: { restricted: false } } },
       });

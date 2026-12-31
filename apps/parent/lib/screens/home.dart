@@ -191,8 +191,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     final child = _data.child(info['studentId'] as String?);
     if (child != null) _data.selectChild(child['id'] as String);
-    void go(String tab) => _data.showTab(tab);
     final nav = Navigator.of(context);
+    // A screen left open on top of the tabs would hide the one asked for.
+    void go(String tab) {
+      nav.popUntil((r) => r.isFirst);
+      _data.showTab(tab);
+    }
 
     if (type.startsWith('attendance.') || type == 'announcement.emergency') return go('day'); // the urgent message is pinned there
     if ((type == 'excuse.approved' || type == 'excuse.rejected') && child != null) {

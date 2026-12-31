@@ -95,6 +95,9 @@ describe('serverTextAr, sentences with a number or a name in them', () => {
     expect(serverTextAr('Salma Gamal didn’t come to school and the parents didn’t answer within 30 minutes. Call the parents to find out where Salma is: no number on file.')).toBe(
       'Salma Gamal: غياب عن المدرسة، ولم يرد أولياء الأمور خلال 30 دقيقة. يُرجى الاتصال بأولياء الأمور لمعرفة مكان وجود Salma: لا يوجد رقم مسجّل.',
     );
+    expect(serverTextAr(`Salma Gamal didn’t come to school and the parents didn’t answer within 15 minutes. ${call} A parent has since replied that they know about it.`)).toBe(
+      'Salma Gamal: غياب عن المدرسة، ولم يرد أولياء الأمور خلال 15 دقيقة. يُرجى الاتصال بأولياء الأمور لمعرفة مكان وجود Salma: Dina +201005550192, Amr. وقد أفاد أحد أولياء الأمور لاحقًا بأنه على علم بالغياب.',
+    );
   });
 
   it('says what staff read in their notifications on Today, without guessing anyone’s gender', () => {
