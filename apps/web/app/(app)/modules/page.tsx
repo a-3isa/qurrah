@@ -22,7 +22,7 @@ export default function ModulesPage() {
   const modules = useApi<any[]>('/modules');
   const school = useApi('/school');
   const act = useAction();
-  const [settings, setSettings] = useState({ absenceNoticeTime: '08:15', chatFrom: '08:00', chatTo: '15:00', principalName: '', schoolDays: [0, 1, 2, 3, 4] as number[] });
+  const [settings, setSettings] = useState<{ absenceNoticeTime: string; chatFrom: string; chatTo: string; principalName: string; schoolDays: number[] } | null>(null);
 
   useEffect(() => {
     if (school.data) setSettings({ absenceNoticeTime: school.data.absenceNoticeTime, chatFrom: school.data.chatFrom, chatTo: school.data.chatTo, principalName: school.data.principalName ?? '', schoolDays: school.data.schoolDays });
@@ -43,12 +43,12 @@ export default function ModulesPage() {
   const automaticAllowed = modules.data?.find((m) => m.key === 'attendance')?.features.automatic;
   const feature = (f: string) => t.modules.features[f as keyof typeof t.modules.features] ?? f;
   const toggleDay = (d: number) =>
-    setSettings({ ...settings, schoolDays: settings.schoolDays.includes(d) ? settings.schoolDays.filter((x) => x !== d) : [...settings.schoolDays, d].sort() });
+    settings && setSettings({ ...settings, schoolDays: settings.schoolDays.includes(d) ? settings.schoolDays.filter((x) => x !== d) : [...settings.schoolDays, d].sort() });
 
   return (
     <>
       <PageHead sub={t.modules.sub} title={t.nav.modules} />
-      <ErrorNote error={act.error} />
+      <ErrorNote error={act.error ?? school.error ?? modules.error} />
       <div className="panel">
         <div className="settings-row">
           <span className="crest-row">
@@ -68,7 +68,8 @@ export default function ModulesPage() {
           </span>
         </div>
       </div>
-      <form className="panel" onSubmit={saveSettings}>
+      {/* Nothing to save until the school's own settings are here. */}
+      {settings && <form className="panel" onSubmit={saveSettings}>
         <div className="settings-row">
           <span><b>{t.modules.auto}</b><span>{automaticAllowed ? t.modules.autoOn : t.modules.autoOff}</span></span>
           {automaticAllowed ? <Pill tone="P" glyph="✓">{t.modules.inSub}</Pill> : <Pill tone="E" glyph="–">{t.modules.notInSub}</Pill>}
@@ -105,7 +106,7 @@ export default function ModulesPage() {
           <span />
           <button className="btn primary" type="submit" disabled={act.busy}>{t.modules.saveSettings}</button>
         </div>
-      </form>
+      </form>}
       {me.role === 'SCHOOL_ADMIN' && has(me, 'academics') && <BandsEditor />}
       {modules.data?.map((m) => {
         const features = Object.entries(m.features as Record<string, boolean>).filter(([f]) => !(m.key === 'attendance' && f === 'automatic'));

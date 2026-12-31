@@ -140,7 +140,10 @@ const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
       // Subjects and teachers
       ['A subject with this name already exists.', 'توجد مادة بهذا الاسم بالفعل.'],
       ['This class has attendance or marks, so it can’t be deleted.', 'لهذا الفصل سجلات حضور أو درجات، لذا لا يمكن حذفه.'],
+      ['This class has students or lessons in the timetable, so it can’t be deleted.', 'لهذا الفصل طلاب أو حصص في الجدول الدراسي، لذا لا يمكن حذفه.'],
       ['This period has attendance, so it can’t be deleted.', 'لهذه الحصة سجلات حضور، لذا لا يمكن حذفها.'],
+      ['This period has lessons in the timetable, so it can’t be deleted.', 'لهذه الحصة دروس في الجدول الدراسي، لذا لا يمكن حذفها.'],
+      ['None of these lessons can be copied: the classroom or the teachers are busy then. Nothing was changed.', 'لا يمكن نسخ أيٍّ من هذه الحصص: القاعة أو المعلمون مشغولون في هذه الأوقات. لم يتغيّر شيء.'],
       ['This school year has marks, report cards or clubs, so it can’t be deleted.', 'لهذا العام الدراسي درجات أو شهادات أو أندية، لذا لا يمكن حذفه.'],
       ['This emergency message was already sent to every parent a moment ago. To send another, please change the wording.', 'أُرسلت رسالة الطوارئ هذه إلى جميع أولياء الأمور قبل لحظات. لإرسال رسالة أخرى، يُرجى تغيير الصياغة.'],
       ['This subject is in the timetable or has marks, so it can’t be deleted.', 'هذه المادة مستخدمة في الجدول الدراسي أو لها درجات، ولذلك لا يمكن حذفها.'],
@@ -384,6 +387,7 @@ const SERVER_AR: [RegExp, (...m: string[]) => string][] = [
     return `يُرجى إيقاف ${off.length === 1 ? 'خدمة' : 'الخدمات'} ${off.join(' و')} أولًا، فهي تحتاج إلى خدمة «${moduleAr(b)}».`;
   }],
   [/^Overlaps period (\d+) \((.+)–(.+)\)\.$/, (_, n, from, to) => `تتداخل مع الحصة ${n} (من ${from} إلى ${to}).`],
+  [/^Period (\d+) overlaps period (\d+) \((.+)–(.+)\)\.$/, (_, n, other, from, to) => `الحصة ${n} تتداخل مع الحصة ${other} (من ${from} إلى ${to}).`],
   [/^It overlaps the year (.+)\.$/, (_, name) => `يتداخل مع العام الدراسي ${name}.`],
   [/^The year (.+) already exists\.$/, (_, name) => `العام الدراسي ${name} موجود بالفعل.`],
   [/^Period (\d+) already exists\.$/, (_, n) => `الحصة ${n} موجودة بالفعل.`],

@@ -47,6 +47,18 @@ describe('CopyWeekModal', () => {
     expect(screen.getByText(en.tt.noOtherClass)).toBeInTheDocument();
   });
 
+  it('does not offer the classroom the first class sits in at those times', async () => {
+    const room = (n: string) => ({ id: `r-${n}`, kind: 'CLASSROOM', name: `Room ${n}` });
+    const [a, b, c] = [room('A'), room('B'), room('C')];
+    // 4-A is in Room A all week but for one lesson in 4-B's Room B; 4-B once used Room A.
+    const own = [{ id: 'l1', room: a }, { id: 'l2', room: a }, { id: 'l3', room: b }].map((l) => ({ ...l, class: { id: 'c1' } }));
+    open({ rooms: [a, b, c, lab], lessons: own, everyLesson: [...own, { id: 'l4', class: { id: 'c2' }, room: a }, { id: 'l5', class: { id: 'c2' }, room: b }] });
+    await userEvent.setup().selectOptions(screen.getByRole('combobox'), 'c2');
+    const pick = screen.getByRole('combobox', { name: new RegExp(en.tt.classroom) });
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual([en.tt.classroomPh, 'Room B', 'Room C']);
+    expect(pick).toHaveValue('r-B');
+  });
+
   it('shows the periods that were already filled as one line, and lists only the clashes', async () => {
     post.mockResolvedValue({
       copied: 2,

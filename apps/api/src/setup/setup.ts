@@ -3,7 +3,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { sniff } from '../students/files';
 import { AttendanceMode, ClassGender, Role, RoomKind, SchoolSystem, SecondaryStream, Stage } from '@prisma/client';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit';
 import { AuthUser, CurrentUser, Roles, SchoolId, SCHOOL_WIDE, STAFF } from '../auth/auth.decorators';
@@ -124,6 +125,16 @@ export class PeriodDto {
   @Matches(TIME_RE, { message: 'endTime must look like 08:45' }) endTime: string;
 }
 
+class PeriodTimesDto {
+  @IsString() id: string;
+  @Matches(TIME_RE, { message: 'startTime must look like 08:00' }) startTime: string;
+  @Matches(TIME_RE, { message: 'endTime must look like 08:45' }) endTime: string;
+}
+
+export class BellTimesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => PeriodTimesDto) periods: PeriodTimesDto[];
+}
+
 // ---------- Service ----------
 
 @Injectable()
@@ -163,13 +174,32 @@ export class SetupService {
     return school;
   }
 
-  async checkPeriod(schoolId: string, dto: PeriodDto, ignoreId?: string) {
+  async checkPeriod(schoolId: string, dto: PeriodDto) {
     const start = toMinutes(dto.startTime);
     const end = toMinutes(dto.endTime);
     if (end <= start) throw new BadRequestException('A period must end after it starts.');
-    const others = await this.prisma.period.findMany({ where: { schoolId, NOT: ignoreId ? { id: ignoreId } : undefined } });
+    const others = await this.prisma.period.findMany({ where: { schoolId } });
     const clash = others.find((p) => start < toMinutes(p.endTime) && toMinutes(p.startTime) < end);
     if (clash) throw new BadRequestException(`Overlaps period ${clash.number} (${clash.startTime}–${clash.endTime}).`);
+  }
+
+  /**
+   * New bell times for several periods at once (Ramadan's shorter day, or a later start). They are checked
+   * together, as the day will be: one by one, moving the whole day later would bump into the period not moved yet.
+   */
+  async setBellTimes(user: AuthUser, schoolId: string, dto: BellTimesDto) {
+    const saved = await this.prisma.period.findMany({ where: { schoolId } });
+    const sent = new Map(dto.periods.map((p) => [p.id, { startTime: p.startTime, endTime: p.endTime }]));
+    if ([...sent.keys()].some((id) => !saved.some((p) => p.id === id))) throw new NotFoundException('Period not found.');
+    const day = saved.map((p) => ({ ...p, ...sent.get(p.id) })).sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+    day.forEach((p, i) => {
+      if (toMinutes(p.endTime) <= toMinutes(p.startTime)) throw new BadRequestException('A period must end after it starts.');
+      const before = day[i - 1];
+      if (before && toMinutes(p.startTime) < toMinutes(before.endTime)) throw new BadRequestException(`Period ${p.number} overlaps period ${before.number} (${before.startTime}–${before.endTime}).`);
+    });
+    await this.prisma.$transaction([...sent].map(([id, data]) => this.prisma.period.update({ where: { id }, data })));
+    await this.audit.log(user, 'period.update', 'period', undefined, { times: day.map((p) => `${p.startTime}–${p.endTime}`).join(', ') });
+    return this.prisma.period.findMany({ where: { schoolId }, orderBy: { number: 'asc' } });
   }
 
   /**
@@ -300,6 +330,7 @@ export class SchoolController {
     return year;
   }
 
+  /** The whole year as the form shows it: a second term or break left out is cleared. */
   @Roles(Role.SCHOOL_ADMIN)
   @Patch('years/:id')
   async updateYear(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string, @Body() dto: YearDto) {
@@ -483,12 +514,16 @@ export class ClassesController {
   @Delete(':id')
   async remove(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string) {
     // Deleting a class deletes its registers, marks and report cards with it, so one that has any stays.
-    const [records, assessments, cards] = await Promise.all([
+    // Its timetable would go too, and its students would be left without a class.
+    const [records, assessments, cards, students, lessons] = await Promise.all([
       this.prisma.attendanceRecord.count({ where: { classId: id, schoolId } }),
       this.prisma.assessment.count({ where: { classId: id, schoolId } }),
       this.prisma.reportCard.count({ where: { classId: id, schoolId } }),
+      this.prisma.student.count({ where: { classId: id, schoolId, active: true } }),
+      this.prisma.timetableEntry.count({ where: { classId: id, schoolId } }),
     ]);
     if (records || assessments || cards) throw new BadRequestException('This class has attendance or marks, so it can’t be deleted.');
+    if (students || lessons) throw new BadRequestException('This class has students or lessons in the timetable, so it can’t be deleted.');
     const { count } = await this.prisma.class.deleteMany({ where: { id, schoolId } }).catch((e) => mapPrismaError(e));
     if (!count) throw new NotFoundException('Class not found.');
     await this.audit.log(user, 'class.delete', 'class', id);
@@ -630,13 +665,9 @@ export class PeriodsController {
   }
 
   @Roles(Role.SCHOOL_ADMIN)
-  @Patch(':id')
-  async update(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string, @Body() dto: PeriodDto) {
-    if (!(await this.prisma.period.findFirst({ where: { id, schoolId } }))) throw new NotFoundException('Period not found.');
-    await this.setup.checkPeriod(schoolId, dto, id);
-    const period = await this.prisma.period.update({ where: { id }, data: dto }).catch((e) => mapPrismaError(e, `Period ${dto.number} already exists.`));
-    await this.audit.log(user, 'period.update', 'period', id, { ...dto });
-    return period;
+  @Put()
+  setBellTimes(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Body() dto: BellTimesDto) {
+    return this.setup.setBellTimes(user, schoolId, dto);
   }
 
   @Roles(Role.SCHOOL_ADMIN)
@@ -644,6 +675,7 @@ export class PeriodsController {
   async remove(@CurrentUser() user: AuthUser, @SchoolId() schoolId: string, @Param('id') id: string) {
     // Deleting a period deletes every register taken in it, so one that has any stays.
     if (await this.prisma.attendanceRecord.count({ where: { periodId: id, schoolId } })) throw new BadRequestException('This period has attendance, so it can’t be deleted.');
+    if (await this.prisma.timetableEntry.count({ where: { periodId: id, schoolId } })) throw new BadRequestException('This period has lessons in the timetable, so it can’t be deleted.');
     const { count } = await this.prisma.period.deleteMany({ where: { id, schoolId } });
     if (!count) throw new NotFoundException('Period not found.');
     await this.audit.log(user, 'period.delete', 'period', id);

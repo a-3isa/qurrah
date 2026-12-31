@@ -38,6 +38,7 @@ export function StudentForm({ student, onSaved, onCancel }: { student?: any; onS
   const [emailMissing, setEmailMissing] = useState<number | null>(null);
   const [files, setFiles] = useState<PaperFile[]>([]);
   const [filesMissing, setFilesMissing] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const set = (k: keyof Values) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
 
   const suggested = useMemo(() => (all.data ? nextCode(all.data.map((s) => s.code)) : ''), [all.data]);
@@ -199,14 +200,14 @@ export function StudentForm({ student, onSaved, onCancel }: { student?: any; onS
         <section className="form">
           <div className="form-title">{t.enrol.secDocs}</div>
           <p className="full small muted" style={{ margin: 0, lineHeight: 1.5 }}>{t.enrol.docsHelp}</p>
-          <PaperPicker files={files} onChange={(f) => { setFiles(f); setFilesMissing(false); }} />
+          <PaperPicker files={files} onBusy={setUploading} onChange={(change) => { setFiles(change); setFilesMissing(false); }} />
           {filesMissing && <span className="full help error" role="alert">{t.papers.missing(missingKinds.join(lang === 'ar' ? '، ' : ', '))}</span>}
         </section>
       )}
 
       <ErrorNote error={act.error} />
       <div className="row wrap" style={{ gap: 10 }}>
-        <button className="btn primary" type="submit" disabled={act.busy}>{act.busy ? t.common.saving : editing ? t.enrol.saveEdit : t.enrol.save}</button>
+        <button className="btn primary" type="submit" disabled={act.busy || uploading}>{act.busy ? t.common.saving : uploading ? t.common.oneMoment : editing ? t.enrol.saveEdit : t.enrol.save}</button>
         <button className="btn" type="button" onClick={onCancel}>{t.common.cancel}</button>
       </div>
     </form>
