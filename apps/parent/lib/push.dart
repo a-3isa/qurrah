@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'firebase_options.dart';
@@ -15,7 +17,8 @@ abstract class Push {
   /// The app's language changed, so pushes should be worded in it.
   Future<void> setLang(Api api, String lang);
 
-  /// Forgets this phone on the server. Called before signing out, while the login still works.
+  /// Forgets this phone, on the server and at Firebase. Called before signing out, while the login still works,
+  /// and whenever nobody is signed in: what a bad connection left undone is finished then.
   Future<void> stop(Api api);
 
   /// A push arrived while the app was open: refresh what it shows.
@@ -56,10 +59,17 @@ class FirebasePush implements Push {
   StreamSubscription<String>? _refresh;
   StreamSubscription<RemoteMessage>? _foreground;
   StreamSubscription<RemoteMessage>? _tapped;
+  AppLifecycleListener? _front;
   Map<String, dynamic>? _launch;
   final _ready = Completer<void>();
   String? _token;
   String _lang = 'en';
+  bool _on = false;
+  bool _registered = false;
+  Future<void> _stopping = Future.value();
+
+  /// Saved on the phone while Firebase may still ring it for someone who signed in here.
+  static const _mayRing = 'pushRegistered';
 
   static bool _initialised = false;
 
@@ -88,22 +98,17 @@ class FirebasePush implements Push {
 
   @override
   Future<void> start(Api api, String lang) async {
+    await _stopping; // a sign-out still running would forget the phone registered here
     _lang = lang;
+    _on = true;
+    // Listening comes first: it needs no network, so taps work even when registering the phone fails.
     try {
       await _init();
       final fm = FirebaseMessaging.instance;
-      // Android 13, iOS and browsers ask the parent; older Android just allows it.
-      await fm.requestPermission();
-      try {
-        // On iOS a banner is shown even while the app is open (the web has no such setting).
-        await fm.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
-      } catch (_) {}
-      _token = await fm.getToken();
-      if (_token != null) await api.registerDevice(_token!, _platform, _lang);
       // Firebase may hand the phone a new address at any time.
       _refresh ??= fm.onTokenRefresh.listen((t) {
         _token = t;
-        api.registerDevice(t, _platform, _lang).catchError((_) {});
+        _register(api);
       });
       _foreground ??= FirebaseMessaging.onMessage.listen((m) {
         if (kDebugMode) debugPrint('Push arrived while the app is open: ${m.data['type']}');
@@ -119,22 +124,48 @@ class FirebasePush implements Push {
     } finally {
       if (!_ready.isCompleted) _ready.complete();
     }
+    try {
+      // Android 13, iOS and browsers ask the parent; older Android just allows it.
+      await FirebaseMessaging.instance.requestPermission();
+      // On iOS a banner is shown even while the app is open (the web has no such setting).
+      await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
+    } catch (_) {}
+    await _register(api);
+    // It failed on a weak signal: try again when the parent comes back to the app.
+    _front ??= AppLifecycleListener(onResume: () {
+      if (_on && !_registered) _register(api);
+    });
+  }
+
+  Future<void> _register(Api api) async {
+    _registered = false;
+    try {
+      final t = _token ??= await FirebaseMessaging.instance.getToken();
+      if (t == null || !_on) return;
+      await (await SharedPreferences.getInstance()).setBool(_mayRing, true);
+      await api.registerDevice(t, _platform, _lang);
+      _registered = true;
+    } catch (e) {
+      if (kDebugMode) debugPrint('The phone could not be registered for push: $e');
+    }
   }
 
   @override
   Future<void> setLang(Api api, String lang) async {
     _lang = lang;
-    final t = _token;
-    if (t == null) return;
-    try {
-      await api.registerDevice(t, _platform, lang);
-    } catch (_) {}
+    await _register(api);
   }
 
   @override
-  Future<void> stop(Api api) async {
+  Future<void> stop(Api api) => _stopping = _stop(api);
+
+  Future<void> _stop(Api api) async {
     final t = _token;
     _token = null;
+    _on = false;
+    _registered = false;
+    _front?.dispose();
+    _front = null;
     await _refresh?.cancel();
     await _foreground?.cancel();
     await _tapped?.cancel();
@@ -142,16 +173,24 @@ class FirebasePush implements Push {
     _foreground = null;
     _tapped = null;
     _launch = null;
-    if (t == null) return;
     try {
-      await api.removeDevice(t);
-      // A new address for whoever signs in next on this phone.
-      await FirebaseMessaging.instance.deleteToken();
+      if (t != null) await api.removeDevice(t);
+    } catch (_) {
+      // The address is deleted below, so the server's copy of it stops working.
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_mayRing) != true) return;
+      await _init();
+      // A new address for whoever signs in next on this phone. Without a connection it is tried again at the next start.
+      await FirebaseMessaging.instance.deleteToken().timeout(const Duration(seconds: 10));
+      await prefs.remove(_mayRing);
     } catch (_) {}
   }
 
   @override
   void dispose() {
+    _front?.dispose();
     _refresh?.cancel();
     _foreground?.cancel();
     _tapped?.cancel();

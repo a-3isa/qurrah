@@ -5,6 +5,7 @@ import MessagesPage from './page';
 
 const calls: string[] = [];
 let messages: any[];
+let sending: Promise<void>;
 let setConnected: (up: boolean) => void;
 
 vi.mock('@/lib/session', () => ({ useSession: () => ({ me: { id: 't1', role: 'TEACHER' } }) }));
@@ -28,7 +29,12 @@ vi.mock('@/lib/api', async (original) => {
       if (path.endsWith('/messages')) return [...messages];
       return path.startsWith('/threads?') ? [{ ...thread }] : thread;
     },
-    post: async (path: string) => void calls.push(path),
+    post: async (path: string, body?: any) => {
+      calls.push(path);
+      if (!path.endsWith('/messages')) return;
+      await sending;
+      return { ...message('9', body.body), senderId: 't1' };
+    },
   };
 });
 
@@ -62,4 +68,18 @@ it('shows a message sent while the connection was down once it is back', async (
   messages.unshift(message('2', 'Are you there?'));
   act(() => setConnected(true));
   await waitFor(() => expect(screen.getByText(/Are you there/)).toBeTruthy());
+});
+
+it('sends a message once when Enter is pressed twice', async () => {
+  let done = () => {};
+  sending = new Promise((r) => { done = r; });
+  const box = (await screen.findByRole('textbox')) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: 'She did well today.' } });
+  const before = calls.length;
+  fireEvent.keyDown(box, { key: 'Enter' });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(box.readOnly).toBe(true); // what is typed now would be cleared with the message
+  done();
+  await waitFor(() => expect(box.value).toBe(''));
+  expect(calls.slice(before).filter((c) => c === '/threads/th1/messages')).toHaveLength(1);
 });

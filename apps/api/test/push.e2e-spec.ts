@@ -155,6 +155,16 @@ describe('Push notifications (e2e)', () => {
       expect(await sentAt(id.hoda)).not.toBeNull();
     });
 
+    it('never uses the name “from”, which Firebase refuses, but keeps it for the app’s own list', async () => {
+      await device(mona, tok('from')).expect(201);
+      await notify(id.mona, 'message.new', { threadId: 'th1', studentId: id.Layla, from: 'Ms. Hana' });
+      await svc().flush();
+      const sent = fake.sent.find((m) => m.token === tok('from'))!;
+      expect(sent.data).toEqual(expect.objectContaining({ type: 'message.new', threadId: 'th1' }));
+      expect(sent.data).not.toHaveProperty('from');
+      expect((await mona.get('/api/notifications').expect(200)).body[0].data.from).toBe('Ms. Hana');
+    });
+
     it('forgets a phone that no longer has the app, and doesn’t keep trying', async () => {
       await device(mona, tok('dead')).expect(201);
       fake.answer = () => 'gone';

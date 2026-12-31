@@ -136,7 +136,7 @@ function ThreadView({ id, connected, onBack, onActivity }: { id: string; connect
 
   async function send(e?: FormEvent) {
     e?.preventDefault();
-    if (!text.trim() && !file) return;
+    if (act.busy || (!text.trim() && !file)) return;
     const ok = await act.run(async () => {
       const sent = file ? await upload(`/threads/${id}/messages`, file, text.trim() ? { body: text.trim() } : {}) : await post(`/threads/${id}/messages`, { body: text.trim() });
       setMessages((old) => (old.some((m) => m.id === sent.id) ? old : [...old, sent]));
@@ -187,7 +187,7 @@ function ThreadView({ id, connected, onBack, onActivity }: { id: string; connect
       <ErrorNote error={act.error && x(act.error)} />
       {h?.canReply ? (
         <form className="composer" onSubmit={(e) => void send(e)}>
-          <textarea className="input" rows={2} maxLength={2000} placeholder={t.inbox.write} aria-label={t.inbox.write} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
+          <textarea className="input" rows={2} maxLength={2000} placeholder={t.inbox.write} aria-label={t.inbox.write} readOnly={act.busy} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
           <div className="composer-actions">
             <label className="btn small" title={t.inbox.attach}>
               📎 {file ? file.name : t.inbox.attach}

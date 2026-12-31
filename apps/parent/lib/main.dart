@@ -78,6 +78,7 @@ class _GateState extends State<Gate> {
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
     _pushOn = false;
+    _push.stop(widget.api); // nobody is signed in here any more, so nothing about a child may show
     setState(() => _me = null);
   }
 
@@ -108,6 +109,8 @@ class _GateState extends State<Gate> {
         // Still signed in: the connection or the server failed, so offer another try, not the sign-in screen.
         failed = widget.api.signedIn;
       }
+    } else {
+      _push.stop(widget.api); // finishes a sign-out that had no connection
     }
     if (mounted) {
       setState(() {

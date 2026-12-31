@@ -70,11 +70,19 @@ class HomeData extends ChangeNotifier {
   }
 
   ChatSocket? _chat;
-  /// The live connection for chat, opened the first time it is needed.
-  ChatSocket get chat => _chat ??= chatSocketFactory(api);
+  AppLifecycleListener? _front;
+  /// The live connection for chat, opened the first time it is needed and kept only while the app is in front.
+  ChatSocket get chat {
+    final open = _chat;
+    if (open != null) return open;
+    final socket = _chat = chatSocketFactory(api);
+    _front = AppLifecycleListener(onHide: socket.pause, onShow: socket.resume);
+    return socket;
+  }
 
   @override
   void dispose() {
+    _front?.dispose();
     _chat?.dispose();
     super.dispose();
   }

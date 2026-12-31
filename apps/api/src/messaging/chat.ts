@@ -145,7 +145,7 @@ export class ChatService {
     return { count };
   }
 
-  /** The thread, if this person may open it, and whether they may write in it. */
+  /** The thread, if this person may open it, whether it is theirs (not only looked at), and whether they may write in it. */
   private async access(user: AuthUser, threadId: string) {
     const thread = user.schoolId ? await this.prisma.chatThread.findFirst({ where: { id: threadId, schoolId: user.schoolId }, include: threadInclude }) : null;
     const missing = new NotFoundException('Conversation not found.');
@@ -154,13 +154,13 @@ export class ChatService {
     const parentAllowed = !!link && !link.restricted;
     if (user.role === Role.PARENT) {
       if (thread.parentId !== user.id || !parentAllowed) throw missing;
-      return { thread, canReply: true };
+      return { thread, own: true, canReply: true };
     }
     const shared = user.role === Role.SCHOOL_ADMIN && thread.staff.role === Role.SCHOOL_ADMIN;
     const own = thread.staffId === user.id || shared;
     // Student Affairs may read any conversation of the school, but only answer their own.
     if (!own && user.role !== Role.SCHOOL_ADMIN) throw missing;
-    return { thread, canReply: own && parentAllowed };
+    return { thread, own, canReply: own && parentAllowed };
   }
 
   async header(user: AuthUser, threadId: string) {
@@ -196,6 +196,11 @@ export class ChatService {
     const body = (dto.body ?? '').trim();
     if (!body && !file) throw new BadRequestException('Write a message first.');
     const mime = file ? checkAttachment(file) : null;
+    if (!file) {
+      // Pressed again, or sent again after a lost reply: the other side already has it.
+      const last = await this.prisma.chatMessage.findFirst({ where: { threadId }, orderBy: { createdAt: 'desc' }, select: messageSelect });
+      if (last && last.senderId === user.id && last.body === body && !last.fileType && now.getTime() - last.createdAt.getTime() < 60_000) return presentMessage(last);
+    }
     const message = await this.prisma.$transaction(async (tx) => {
       const m = await tx.chatMessage.create({
         data: {
@@ -228,7 +233,9 @@ export class ChatService {
   }
 
   async markRead(user: AuthUser, threadId: string, now = new Date()) {
-    const { thread } = await this.access(user, threadId);
+    const { thread, own } = await this.access(user, threadId);
+    // Student Affairs looking at a teacher's conversation: the teacher still has to read it, and the parent isn't told "Seen".
+    if (!own) return { read: 0 };
     // What the reader hasn't seen is what the other side wrote.
     const { count } = await this.prisma.chatMessage.updateMany({
       where: { threadId, readAt: null, senderId: user.role === Role.PARENT ? { not: thread.parentId } : thread.parentId },
